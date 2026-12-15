@@ -222,25 +222,29 @@ describe('CSV import and export', () => {
       suggestCategory: (m: string | undefined) => (m?.includes('BTS') ? 'cat-transport' : undefined),
     };
     const p = previewImport(csv, ctx);
-    expect(p.ok).toHaveLength(4);
-    expect(p.duplicates).toBe(1);
+    // Two identical rows in one file are two real purchases (e.g. a round trip), not a duplicate import.
+    expect(p.ok).toHaveLength(5);
+    expect(p.duplicates).toBe(0);
     expect(p.errors).toBe(3);
+    expect(new Set(p.ok.map((t) => t.id)).size).toBe(5);
+    expect(p.rows.find((r) => r.line === 3)!.messages.join(' ')).toContain('Identical to an earlier row');
     const bts = p.ok.find((t) => t.merchant === 'BTS Skytrain')!;
     expect(bts).toMatchObject({ type: 'expense', amountMinor: 45_50, categoryId: 'cat-transport' });
     expect(p.ok.find((t) => t.type === 'income')!.amountMinor).toBe(1_000_50);
     expect(p.ok[0]!.occurredAt).toBe('2026-02-01T01:30:00.000Z');
 
     await svc.importTransactions(p.ok, 'test.csv');
-    const after = await settle(store, () => store.getSnapshot().transactions.length === 4);
+    const after = await settle(store, () => store.getSnapshot().transactions.length === 5);
     // Re-importing the same file adds nothing.
     const again = previewImport(csv, { ...ctx, existing: after.transactions });
     expect(again.ok).toHaveLength(0);
     expect(again.duplicates).toBe(5);
+    expect(again.errors).toBe(3);
 
     const out = transactionsToCsv(after.transactions, after.accounts, after.categories, 'Asia/Bangkok');
     const rows = parseCsv(out);
     expect(rows[0]).toContain('amount');
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
     expect(out).toContain('1000.50');
   });
 

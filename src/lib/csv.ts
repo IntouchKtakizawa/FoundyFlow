@@ -141,10 +141,17 @@ function parseDateCell(date: string, time: string, timeZone: string): string | n
   return fromLocalInputValue(`${ymd}T${hhmm}`, timeZone);
 }
 
-export function importFingerprint(fields: { accountId: string; occurredAt: string; type: string; amountMinor: number; merchant?: string; description?: string; toAccountId?: string }): string {
-  return hash53(
-    [fields.accountId, fields.occurredAt, fields.type, fields.amountMinor, fields.toAccountId ?? '', (fields.merchant ?? '').trim().toLowerCase(), (fields.description ?? '').trim().toLowerCase()].join('|'),
-  );
+/**
+ * Stable id for an imported row. `occurrence` is the row's position among identical rows in the same
+ * file (0, 1, …): two genuine identical purchases in one statement (a BTS round trip) stay separate,
+ * while re-importing the same file reproduces the same fingerprints and is skipped.
+ */
+export function importFingerprint(
+  fields: { accountId: string; occurredAt: string; type: string; amountMinor: number; merchant?: string; description?: string; toAccountId?: string },
+  occurrence = 0,
+): string {
+  const key = [fields.accountId, fields.occurredAt, fields.type, fields.amountMinor, fields.toAccountId ?? '', (fields.merchant ?? '').trim().toLowerCase(), (fields.description ?? '').trim().toLowerCase()].join('|');
+  return hash53(occurrence === 0 ? key : `${key}#${occurrence}`);
 }
 
 export function previewImport(
@@ -173,6 +180,7 @@ export function previewImport(
   const seenFingerprints = new Set(ctx.existing.map((t) => t.importFingerprint).filter(Boolean) as string[]);
   const existingIds = new Set(ctx.existing.map((t) => t.id));
   const nowIso = new Date().toISOString();
+  const occurrences = new Map<string, number>();
 
   table.slice(1).forEach((row, idx) => {
     const line = idx + 2;
@@ -225,7 +233,11 @@ export function previewImport(
       return;
     }
     const description = col(row, 'description') || undefined;
-    const fp = importFingerprint({ accountId: account.id, occurredAt, type, amountMinor, merchant, description, toAccountId });
+    const fields = { accountId: account.id, occurredAt, type, amountMinor, merchant, description, toAccountId };
+    const baseKey = importFingerprint(fields);
+    const occurrence = occurrences.get(baseKey) ?? 0;
+    occurrences.set(baseKey, occurrence + 1);
+    const fp = importFingerprint(fields, occurrence);
     const id = `imp-${fp}`;
     if (seenFingerprints.has(fp) || existingIds.has(id)) {
       preview.rows.push({ line, status: 'duplicate', messages: ['Already imported (identical row)'] });
@@ -260,6 +272,7 @@ export function previewImport(
       return;
     }
     seenFingerprints.add(fp);
+    if (occurrence > 0) messages.push('Identical to an earlier row in this file; imported as a separate transaction');
     preview.rows.push({ line, status: 'ok', messages, tx: r.value });
     preview.ok.push(r.value);
   });
