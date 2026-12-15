@@ -86,18 +86,25 @@ export function CashFlowArea({ data, money, compact, label }: { data: { label: s
   );
 }
 
+const DONUT_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'];
+function sliceColor(label: string, i: number, named: number): string {
+  if (i >= named || label === 'Uncategorised') return 'var(--muted)';
+  return i < DONUT_COLORS.length ? DONUT_COLORS[i]! : 'var(--chart-6)';
+}
+
 export function Donut({ data, money, label }: { data: { label: string; value: number }[]; money: Fmt; label: string }) {
   const total = data.reduce((s, d) => s + d.value, 0);
-  const top = data.slice(0, 6);
-  const rest = data.slice(6).reduce((s, d) => s + d.value, 0);
+  // Five named slices plus a muted remainder: chart-6 sits too close to chart-1 to tell apart in a ring.
+  const top = data.length > 6 ? data.slice(0, 5) : data.slice(0, 6);
+  const rest = data.slice(top.length).reduce((s, d) => s + d.value, 0);
   const slices = rest > 0 ? [...top, { label: 'Everything else', value: rest }] : top;
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row">
       <Frame label={label} height={200}>
         <PieChart>
           <Pie data={slices} dataKey="value" nameKey="label" innerRadius="58%" outerRadius="92%" paddingAngle={1} stroke="var(--surface)" isAnimationActive={false}>
-            {slices.map((_, i) => (
-              <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+            {slices.map((s, i) => (
+              <Cell key={i} fill={sliceColor(s.label, i, top.length)} />
             ))}
           </Pie>
           <Tooltip {...tooltipStyle} formatter={(v, n) => [money(Number(v)), String(n)]} />
@@ -106,7 +113,7 @@ export function Donut({ data, money, label }: { data: { label: string; value: nu
       <ul className="w-full min-w-0 space-y-1.5 text-sm sm:max-w-[55%]">
         {slices.map((s, i) => (
           <li key={s.label} className="flex items-center gap-2">
-            <span className="size-2.5 shrink-0 rounded-[1px]" style={{ background: CHART_COLORS[i % CHART_COLORS.length] }} aria-hidden />
+            <span className="size-2.5 shrink-0 rounded-[1px]" style={{ background: sliceColor(s.label, i, top.length) }} aria-hidden />
             <span className="min-w-0 flex-1 truncate">{s.label}</span>
             <span className="tnum text-muted">{total ? Math.round((s.value / total) * 100) : 0}%</span>
             <span className="tnum w-24 text-right">{money(s.value)}</span>

@@ -92,9 +92,9 @@ export function runAudit(input: AuditInput): Finding[] {
       id: fid('duplicate', ...ids),
       type: 'duplicate',
       severity: 'warning',
-      title: `${group.length} matching ${group[0]!.type} entries within 24 hours`,
+      title: `${group.length} matching ${group[0]!.type} entries recorded minutes apart`,
       explanation:
-        'These transactions have the same account, type, amount and merchant and were recorded within a day of each other. This can be legitimate (two identical purchases) or an accidental double entry.',
+        'These transactions have the same account, type, amount and merchant and were recorded within 15 minutes of each other. This can be legitimate (two identical purchases) or an accidental double entry.',
       recommendedAction: 'Compare them with your statement. Delete the extra entry if it was recorded twice; otherwise dismiss this finding.',
       relatedTransactionIds: ids,
       accountId: group[0]!.accountId,
