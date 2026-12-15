@@ -3,7 +3,7 @@
  * It validates with Zod, assigns ids/timestamps/revisions, pairs each change
  * with an audit-log entry, and commits both atomically through the DataStore.
  */
-import type { DataStore, FullExport, WriteOp } from '../db/types';
+import type { DataStore, FullExport, SyncConflict, WriteOp } from '../db/types';
 import {
   type Account,
   type AuditLogEntry,
@@ -344,6 +344,20 @@ export class LedgerService {
       this.put('findingStates', next, state ? state.rev : null),
       this.log('finding.update', `Marked finding “${finding.title}” as ${status}`.slice(0, 300), finding.id, state ? { status: state.status } : { status: 'open' }, { status, note }),
     ]);
+  }
+
+  // ------------------------------------------------------------ conflicts
+  /**
+   * Re-apply this device's rejected edit on top of the current saved version.
+   * The user has seen both versions and chose theirs; the write is still validated
+   * and still guarded by the current rev, so a newer concurrent edit is never lost silently.
+   */
+  async reapplyConflict(conflict: SyncConflict, current: { rev: number } | undefined): Promise<void> {
+    if (conflict.collection === 'auditLog') throw new Error('History entries cannot be re-applied.');
+    const attempted = conflict.attempted as Record<string, unknown>;
+    const value = { ...attempted, rev: (current?.rev ?? 0) + 1, updatedAt: now() };
+    await this.store.commit([this.put(conflict.collection, value, current ? current.rev : null)]);
+    this.store.dismissConflict(conflict.id);
   }
 
   // ------------------------------------------------------ backup & reset

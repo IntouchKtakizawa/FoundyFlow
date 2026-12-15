@@ -10,7 +10,7 @@ const exponentCache = new Map<string, number>();
 export function currencyExponent(currency: string): number {
   const cached = exponentCache.get(currency);
   if (cached !== undefined) return cached;
-  let exp = 2;
+  let exp: number;
   try {
     exp = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {

@@ -1,0 +1,188 @@
+rules_version = '2';
+
+// FoundyLedger security rules.
+// - Deny everything by default; only users/{uid}/... is reachable, and only by that uid.
+// - Every write is validated server-side (types, integer money, enums, sizes).
+// - Updates must carry rev == stored rev + 1, so a stale offline edit from another
+//   device is rejected instead of silently overwriting newer data.
+// - The audit log is append-only from clients (no updates).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function d() { return request.resource.data; }
+    function has(f) { return f in d(); }
+
+    function str(f, max) { return d()[f] is string && d()[f].size() <= max; }
+    function nonEmpty(f, max) { return str(f, max) && d()[f].size() > 0; }
+    function optStr(f, max) { return !has(f) || str(f, max); }
+    function optBool(f) { return !has(f) || d()[f] is bool; }
+    function money(v) { return v is int && v >= -100000000000000 && v <= 100000000000000; }
+    function positive(v) { return money(v) && v > 0; }
+    function isoTime(f) { return str(f, 40) && d()[f].matches('^\\d{4}-\\d{2}-\\d{2}T.*'); }
+    function isoDate(v) { return v is string && v.matches('^\\d{4}-\\d{2}-\\d{2}$'); }
+    function optIsoDate(f) { return !has(f) || isoDate(d()[f]); }
+    function currency(f) { return str(f, 3) && d()[f].matches('^[A-Z]{3}$'); }
+
+    function revOk() {
+      return resource == null
+        ? (d().rev is int && d().rev >= 1)
+        : (d().rev is int && d().rev == resource.data.rev + 1);
+    }
+    function base(docId) {
+      return d().id == docId && isoTime('createdAt') && isoTime('updatedAt') && revOk();
+    }
+
+    function validAccount(docId) {
+      return base(docId)
+        && d().keys().hasOnly(['id','createdAt','updatedAt','rev','name','type','currency','openingBalanceMinor','openingDate','icon','color','institution','notes','archived'])
+        && nonEmpty('name', 80)
+        && d().type in ['bank','cash','savings','wallet','other']
+        && currency('currency')
+        && money(d().openingBalanceMinor)
+        && isoTime('openingDate')
+        && optStr('icon', 40) && optStr('color', 7) && optStr('institution', 40) && optStr('notes', 1000)
+        && optBool('archived')
+        // An account's currency never changes after creation.
+        && (resource == null || d().currency == resource.data.currency);
+    }
+
+    function validTransaction(docId) {
+      return base(docId)
+        && d().keys().hasOnly(['id','createdAt','updatedAt','rev','type','amountMinor','accountId','toAccountId','toAmountMinor','categoryId','merchant','description','notes','tags','occurredAt','refundOf','recurringId','recurringDate','importFingerprint'])
+        && d().type in ['income','expense','transfer','refund','adjustment']
+        && money(d().amountMinor)
+        && (d().type == 'adjustment' ? d().amountMinor != 0 : d().amountMinor > 0)
+        && nonEmpty('accountId', 128)
+        && (d().type == 'transfer'
+              ? (str('toAccountId', 128) && d().toAccountId != d().accountId && (!has('toAmountMinor') || positive(d().toAmountMinor)))
+              : (!has('toAccountId') && !has('toAmountMinor')))
+        && (!has('refundOf') || (d().type == 'refund' && str('refundOf', 128)))
+        && optStr('categoryId', 128) && optStr('merchant', 120) && optStr('description', 240) && optStr('notes', 2000)
+        && (!has('tags') || (d().tags is list && d().tags.size() <= 20))
+        && isoTime('occurredAt')
+        && optStr('recurringId', 128) && optIsoDate('recurringDate') && optStr('importFingerprint', 64);
+    }
+
+    function validCategory(docId) {
+      return base(docId)
+        && d().keys().hasOnly(['id','createdAt','updatedAt','rev','name','kind','icon','color','archived','builtin'])
+        && nonEmpty('name', 60) && d().kind in ['expense','income']
+        && optStr('icon', 40) && optStr('color', 7) && optBool('archived') && optBool('builtin');
+    }
+
+    function validRule(docId) {
+      return base(docId)
+        && d().keys().hasOnly(['id','createdAt','updatedAt','rev','pattern','match','categoryId','priority','active','builtin'])
+        && nonEmpty('pattern', 80) && d().match in ['contains','startsWith','exact']
+        && nonEmpty('categoryId', 128) && d().priority is int && optBool('active') && optBool('builtin');
+    }
+
+    function validBudget(docId) {
+      return base(docId)
+        && d().keys().hasOnly(['id','createdAt','updatedAt','rev','name','categoryId','currency','amountMinor','period','startDate','endDate','warnAtPercent','archived'])
+        && nonEmpty('name', 80) && optStr('categoryId', 128) && currency('currency')
+        && positive(d().amountMinor) && d().period in ['monthly','custom']
+        && optIsoDate('startDate') && optIsoDate('endDate')
+        && d().warnAtPercent is int && d().warnAtPercent >= 1 && d().warnAtPercent <= 100
+        && optBool('archived');
+    }
+
+    function validRecurring(docId) {
+      return base(docId)
+        && d().keys().hasOnly(['id','createdAt','updatedAt','rev','name','kind','amountMinor','accountId','categoryId','merchant','frequency','intervalDays','startDate','endDate','skippedDates','active','notes'])
+        && nonEmpty('name', 80) && d().kind in ['expense','income'] && positive(d().amountMinor)
+        && nonEmpty('accountId', 128) && optStr('categoryId', 128) && optStr('merchant', 120)
+        && d().frequency in ['weekly','monthly','quarterly','annually','custom']
+        && (!has('intervalDays') || (d().intervalDays is int && d().intervalDays >= 1 && d().intervalDays <= 3650))
+        && isoDate(d().startDate) && optIsoDate('endDate')
+        && (!has('skippedDates') || (d().skippedDates is list && d().skippedDates.size() <= 500))
+        && optBool('active') && optStr('notes', 1000);
+    }
+
+    function validReconciliation(docId) {
+      return base(docId)
+        && d().keys().hasOnly(['id','createdAt','updatedAt','rev','accountId','currency','asOf','actualMinor','breakdown','differenceMinor','status','note','resolvedAt'])
+        && nonEmpty('accountId', 128) && currency('currency') && isoTime('asOf')
+        && money(d().actualMinor) && money(d().differenceMinor)
+        && d().breakdown is map && money(d().breakdown.expectedMinor)
+        && d().status in ['matched','discrepancy','resolved']
+        && optStr('note', 1000) && (!has('resolvedAt') || isoTime('resolvedAt'));
+    }
+
+    function validFindingState(docId) {
+      return base(docId)
+        && d().keys().hasOnly(['id','createdAt','updatedAt','rev','findingType','status','detectedAt','note'])
+        && nonEmpty('findingType', 40) && d().status in ['open','reviewed','resolved','dismissed']
+        && isoTime('detectedAt') && optStr('note', 1000);
+    }
+
+    function validLog(docId) {
+      return d().id == docId
+        && d().keys().hasOnly(['id','at','kind','entityId','summary','before','after'])
+        && isoTime('at') && str('kind', 40) && str('summary', 300)
+        && optStr('entityId', 128) && optStr('before', 20000) && optStr('after', 20000);
+    }
+
+    function validSettings(docId) {
+      return docId == 'prefs' && d().id == 'prefs'
+        && d().keys().hasOnly(['id','updatedAt','rev','currency','locale','timeZone','dateFormat','theme','defaultAccountId','onboardingComplete'])
+        && isoTime('updatedAt') && revOk()
+        && currency('currency') && str('locale', 20) && str('timeZone', 60)
+        && d().dateFormat in ['d MMM yyyy','yyyy-MM-dd','dd/MM/yyyy','MM/dd/yyyy']
+        && d().theme in ['system','light','dark']
+        && optStr('defaultAccountId', 128) && optBool('onboardingComplete');
+    }
+
+    match /users/{uid} {
+      allow read, write: if false;
+
+      match /accounts/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validAccount(docId);
+      }
+      match /transactions/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validTransaction(docId);
+      }
+      match /categories/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validCategory(docId);
+      }
+      match /rules/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validRule(docId);
+      }
+      match /budgets/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validBudget(docId);
+      }
+      match /recurring/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validRecurring(docId);
+      }
+      match /reconciliations/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validReconciliation(docId);
+      }
+      match /findingStates/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validFindingState(docId);
+      }
+      match /auditLog/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && validLog(docId);
+        allow update: if false;
+      }
+      match /settings/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validSettings(docId);
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
