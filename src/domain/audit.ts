@@ -135,36 +135,53 @@ export function runAudit(input: AuditInput): Finding[] {
     });
   }
 
-  // 4. Unusually large expenses relative to recorded history (per currency)
-  const expensesByCurrency = new Map<string, Transaction[]>();
-  for (const t of txs) {
-    if (t.type !== 'expense') continue;
-    const cur = acctById.get(t.accountId)?.currency;
-    if (!cur) continue;
-    const list = expensesByCurrency.get(cur) ?? [];
-    list.push(t);
-    expensesByCurrency.set(cur, list);
-  }
-  for (const [currency, list] of expensesByCurrency) {
-    if (list.length < LARGE_TX_MIN_HISTORY) continue;
-    const sorted = list.map((t) => t.amountMinor).sort((a, b) => a - b);
-    const med = median(sorted);
-    const mad = median(sorted.map((v) => Math.abs(v - med)).sort((a, b) => a - b));
-    const threshold = Math.max(med * LARGE_TX_MULTIPLE, med + 8 * mad);
-    for (const t of list) {
-      if (t.amountMinor <= threshold || med <= 0) continue;
-      findings.push({
-        id: fid('large_transaction', t.id),
-        type: 'large_transaction',
-        severity: 'info',
-        title: `Expense about ${Math.round(t.amountMinor / med)}× your typical amount`,
-        explanation: `This expense is much larger than the median of your ${list.length} recorded ${currency} expenses. Large purchases are normal from time to time; this is only a prompt to confirm the amount was entered correctly.`,
-        recommendedAction: 'Check the amount and decimal point against your receipt or statement, then mark as reviewed.',
-        relatedTransactionIds: [t.id],
-        accountId: t.accountId,
-        facts: { medianMinor: Math.round(med), currency },
-      });
+  // 4. Unusually large expenses. Each expense is compared with the most specific
+  //    history that has enough entries: its category, else its account, else all
+  //    expenses in the currency. Expenses linked to a recurring schedule (rent,
+  //    subscriptions) are expected amounts and are never flagged.
+  const stats = new Map<string, { med: number; threshold: number; count: number } | null>();
+  const groupStats = (key: string, members: () => number[]) => {
+    if (!stats.has(key)) {
+      const values = members().sort((x, y) => x - y);
+      if (values.length < LARGE_TX_MIN_HISTORY) stats.set(key, null);
+      else {
+        const med = median(values);
+        const mad = median(values.map((v) => Math.abs(v - med)).sort((x, y) => x - y));
+        stats.set(key, med > 0 ? { med, threshold: Math.max(med * LARGE_TX_MULTIPLE, med + 8 * mad), count: values.length } : null);
+      }
     }
+    return stats.get(key) ?? null;
+  };
+  const expenses = txs.filter((t) => t.type === 'expense' && acctById.has(t.accountId));
+  const currencyOf = (t: Transaction) => acctById.get(t.accountId)!.currency;
+  for (const t of expenses) {
+    if (t.recurringId) continue;
+    const cur = currencyOf(t);
+    const cat = t.categoryId && catById.has(t.categoryId) ? t.categoryId : null;
+    const candidates: { label: string; stat: ReturnType<typeof groupStats> }[] = [];
+    if (cat)
+      candidates.push({
+        label: `${catById.get(cat)!.name} expenses`,
+        stat: groupStats(`c|${cur}|${cat}`, () => expenses.filter((x) => x.categoryId === cat && currencyOf(x) === cur).map((x) => x.amountMinor)),
+      });
+    candidates.push({
+      label: `expenses from ${acctById.get(t.accountId)!.name}`,
+      stat: groupStats(`a|${t.accountId}`, () => expenses.filter((x) => x.accountId === t.accountId).map((x) => x.amountMinor)),
+    });
+    candidates.push({ label: `${cur} expenses`, stat: groupStats(`$|${cur}`, () => expenses.filter((x) => currencyOf(x) === cur).map((x) => x.amountMinor)) });
+    const base = candidates.find((c) => c.stat);
+    if (!base?.stat || t.amountMinor <= base.stat.threshold) continue;
+    findings.push({
+      id: fid('large_transaction', t.id),
+      type: 'large_transaction',
+      severity: 'info',
+      title: `Expense about ${Math.round(t.amountMinor / base.stat.med)}× the typical amount`,
+      explanation: `This expense is much larger than the median of your ${base.stat.count} recorded ${base.label}. Large purchases are normal from time to time; this is only a prompt to confirm the amount was entered correctly.`,
+      recommendedAction: 'Check the amount and decimal point against your receipt or statement, then mark as reviewed.',
+      relatedTransactionIds: [t.id],
+      accountId: t.accountId,
+      facts: { medianMinor: Math.round(base.stat.med), currency: cur },
+    });
   }
 
   // 5. Inconsistent transfers

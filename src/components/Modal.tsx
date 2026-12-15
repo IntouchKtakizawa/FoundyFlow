@@ -2,7 +2,7 @@
  * Accessible modal built on the native <dialog> element: focus is trapped and
  * restored by the browser, Esc closes, and the backdrop click closes.
  */
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Button, IconButton, cx } from './ui';
 
@@ -24,6 +24,7 @@ export function Modal({
   description?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -40,7 +41,7 @@ export function Modal({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
       className={cx(
         'card m-auto w-[calc(100%-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-hidden p-0 text-ink backdrop:bg-black/40',
         size === 'sm' ? 'max-w-md' : size === 'lg' ? 'max-w-3xl' : 'max-w-xl',
@@ -50,7 +51,7 @@ export function Modal({
         <div className="flex max-h-[calc(100dvh-1.5rem)] flex-col">
           <header className="flex items-start justify-between gap-3 border-b border-rule px-5 py-3">
             <div>
-              <h2 id="modal-title" className="text-lg font-semibold">
+              <h2 id={titleId} className="text-lg font-semibold">
                 {title}
               </h2>
               {description && <p className="text-sm text-muted">{description}</p>}

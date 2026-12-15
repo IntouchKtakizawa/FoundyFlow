@@ -356,7 +356,12 @@ export class LedgerService {
     if (conflict.collection === 'auditLog') throw new Error('History entries cannot be re-applied.');
     const attempted = conflict.attempted as Record<string, unknown>;
     const value = { ...attempted, rev: (current?.rev ?? 0) + 1, updatedAt: now() };
-    await this.store.commit([this.put(conflict.collection, value, current ? current.rev : null)]);
+    const ops: WriteOp[] = [this.put(conflict.collection, value, current ? current.rev : null)];
+    const logKind = ({ transactions: 'transaction.update', accounts: 'account.update', reconciliations: 'reconciliation.update' } as const)[
+      conflict.collection as 'transactions' | 'accounts' | 'reconciliations'
+    ];
+    if (logKind) ops.push(this.log(logKind, 'Re-applied an edit that had been rejected by a sync conflict', conflict.entityId, current, value));
+    await this.store.commit(ops);
     this.store.dismissConflict(conflict.id);
   }
 

@@ -103,6 +103,22 @@ describe('LocalStore persistence', () => {
     await expect(svc.updateTransaction(t, { amountMinor: 70_00 })).rejects.toBeInstanceOf(ConcurrentEditError);
   });
 
+  it('re-applies a rejected edit on top of the saved version, guarded by rev and logged', async () => {
+    const { store, svc, scb } = await seeded();
+    const t = await svc.createTransaction({ type: 'expense', amountMinor: 50_00, accountId: scb.id, occurredAt: '2026-02-01T00:00:00.000Z' });
+    const saved = await svc.updateTransaction(t, { amountMinor: 60_00 }); // "the other device"
+    const conflict = { id: 'c1', collection: 'transactions' as const, entityId: t.id, attempted: { ...t, amountMinor: 70_00, rev: 2 }, reason: 'stale', at: t.createdAt };
+    await svc.reapplyConflict(conflict, saved);
+    const snap = await settle(store, () => store.getSnapshot().transactions.find((x) => x.id === t.id)?.amountMinor === 70_00);
+    const now = snap.transactions.find((x) => x.id === t.id)!;
+    expect(now.rev).toBe(saved.rev + 1);
+    const log = snap.auditLog.find((e) => e.entityId === t.id && /Re-applied/.test(e.summary))!;
+    expect(JSON.parse(log.before!).amountMinor).toBe(60_00);
+    expect(JSON.parse(log.after!).amountMinor).toBe(70_00);
+    // Re-applying against an outdated "current" is still refused.
+    await expect(svc.reapplyConflict(conflict, saved)).rejects.toBeInstanceOf(ConcurrentEditError);
+  });
+
   it('refuses to delete accounts with history', async () => {
     const { store, svc, scb } = await seeded();
     await svc.createTransaction({ type: 'expense', amountMinor: 1_00, accountId: scb.id, occurredAt: '2026-02-01T00:00:00.000Z' });

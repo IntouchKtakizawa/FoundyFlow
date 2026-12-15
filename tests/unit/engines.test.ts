@@ -114,15 +114,33 @@ describe('recurring payments', () => {
 
 describe('duplicate detection', () => {
   const a = account();
-  it('groups identical entries within 24 hours only', () => {
+  it('groups identical entries recorded within minutes, including identical import timestamps', () => {
     const t1 = tx({ type: 'expense', amountMinor: 85_00, accountId: a.id, merchant: 'Sukiya', occurredAt: '2026-03-10T05:00:00.000Z' });
-    const t2 = tx({ type: 'expense', amountMinor: 85_00, accountId: a.id, merchant: 'SUKIYA', occurredAt: '2026-03-10T06:00:00.000Z' });
+    const t2 = tx({ type: 'expense', amountMinor: 85_00, accountId: a.id, merchant: 'SUKIYA', occurredAt: '2026-03-10T05:04:00.000Z' });
     const t3 = tx({ type: 'expense', amountMinor: 85_00, accountId: a.id, merchant: 'Sukiya', occurredAt: '2026-03-12T05:00:00.000Z' });
     const t4 = tx({ type: 'expense', amountMinor: 86_00, accountId: a.id, merchant: 'Sukiya', occurredAt: '2026-03-10T05:00:00.000Z' });
-    const groups = findDuplicateGroups([t1, t2, t3, t4]);
-    expect(groups.map((g) => g.map((t) => t.id))).toEqual([[t1.id, t2.id]]);
-    expect(possibleDuplicatesOf({ ...t1, id: 'new' }, [t1, t3, t4]).map((t) => t.id)).toEqual([t1.id]);
+    const imp1 = tx({ type: 'expense', amountMinor: 250_00, accountId: a.id, merchant: 'Shopee', occurredAt: '2026-03-11T05:00:00.000Z' });
+    const imp2 = tx({ type: 'expense', amountMinor: 250_00, accountId: a.id, merchant: 'Shopee', occurredAt: '2026-03-11T05:00:00.000Z' });
+    const groups = findDuplicateGroups([t1, t2, t3, t4, imp1, imp2]);
+    expect(groups.map((g) => g.map((t) => t.id)).sort()).toEqual([[t1.id, t2.id], [imp1.id, imp2.id]].sort());
     expect(findDuplicateGroups([])).toEqual([]);
+  });
+
+  it('does not report routine repeats such as the same fare every morning or a return trip', () => {
+    const fares = [
+      tx({ type: 'expense', amountMinor: 44_00, accountId: a.id, merchant: 'BTS Skytrain', occurredAt: '2026-03-09T01:10:00.000Z' }),
+      tx({ type: 'expense', amountMinor: 44_00, accountId: a.id, merchant: 'BTS Skytrain', occurredAt: '2026-03-09T11:30:00.000Z' }),
+      tx({ type: 'expense', amountMinor: 44_00, accountId: a.id, merchant: 'BTS Skytrain', occurredAt: '2026-03-10T01:05:00.000Z' }),
+      tx({ type: 'expense', amountMinor: 44_00, accountId: a.id, merchant: 'BTS Skytrain', occurredAt: '2026-03-11T01:02:00.000Z' }),
+    ];
+    expect(findDuplicateGroups(fares)).toEqual([]);
+  });
+
+  it('warns in the editor over a slightly longer window', () => {
+    const t1 = tx({ type: 'expense', amountMinor: 85_00, accountId: a.id, merchant: 'Sukiya', occurredAt: '2026-03-10T05:00:00.000Z' });
+    const later = tx({ type: 'expense', amountMinor: 85_00, accountId: a.id, merchant: 'Sukiya', occurredAt: '2026-03-10T09:00:00.000Z' });
+    expect(possibleDuplicatesOf({ ...t1, id: 'new', occurredAt: '2026-03-10T06:30:00.000Z' }, [t1, later]).map((t) => t.id)).toEqual([t1.id]);
+    expect(possibleDuplicatesOf({ ...t1, id: 'new', occurredAt: '2026-03-11T05:00:00.000Z' }, [t1, later])).toEqual([]);
   });
 });
 
@@ -203,6 +221,24 @@ describe('audit engine', () => {
     expect(runAudit(input).map((f) => f.id)).toEqual(findings.map((f) => f.id));
     // Missed recurring for Feb and Mar
     expect(findings.filter((f) => f.type === 'missed_recurring').map((f) => f.facts?.date).sort()).toEqual(['2026-02-01', '2026-03-01']);
+  });
+
+  it('judges large expenses against their own category and skips recurring-linked ones', () => {
+    const a = account({ openingBalanceMinor: 1_000_000_00 });
+    const food = Array.from({ length: 12 }, (_, i) =>
+      tx({ type: 'expense', amountMinor: 60_00 + i * 100, accountId: a.id, categoryId: 'cat-food', merchant: 'Lunch', occurredAt: `2026-02-${String(i + 1).padStart(2, '0')}T05:00:00.000Z` }),
+    );
+    // Shopping is usually ~1,000: a 1,500 purchase is normal there even though it is 20× a lunch.
+    const shopping = Array.from({ length: 10 }, (_, i) =>
+      tx({ type: 'expense', amountMinor: 900_00 + i * 2000, accountId: a.id, categoryId: 'cat-shopping', merchant: `Store ${i}`, occurredAt: `2026-02-${String(i + 10).padStart(2, '0')}T09:00:00.000Z` }),
+    );
+    const normalShopping = tx({ type: 'expense', amountMinor: 1_500_00, accountId: a.id, categoryId: 'cat-shopping', merchant: 'Shopee', occurredAt: '2026-03-01T09:00:00.000Z' });
+    const typo = tx({ type: 'expense', amountMinor: 6_500_00, accountId: a.id, categoryId: 'cat-food', merchant: 'Lunch', occurredAt: '2026-03-02T05:00:00.000Z' });
+    const rent = tx({ type: 'expense', amountMinor: 9_000_00, accountId: a.id, categoryId: 'cat-other-out', merchant: 'Rent', recurringId: 'rec-rent', recurringDate: '2026-03-01', occurredAt: '2026-03-01T03:00:00.000Z' });
+    const findings = runAudit({ ...base, accounts: [a], transactions: [...food, ...shopping, normalShopping, typo, rent] });
+    const large = findings.filter((f) => f.type === 'large_transaction').flatMap((f) => f.relatedTransactionIds);
+    expect(large).toEqual([typo.id]);
+    expect(findings.find((f) => f.type === 'large_transaction')!.explanation).toContain('Food');
   });
 
   it('treats a later matching reconciliation as superseding a discrepancy', () => {

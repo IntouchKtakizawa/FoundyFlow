@@ -71,10 +71,11 @@ export async function seedDemo(service: LedgerService, timeZone = 'Asia/Bangkok'
     if (day === 20 && d < addDays(today, -10)) add({ type: 'expense', amountMinor: 419_00, accountId: 'demo-scb', merchant: 'Netflix', recurringId: 'demo-rec-netflix', recurringDate: d, occurredAt: at(d, 20) });
     // Weekly cash withdrawal into the cash wallet, and an e-wallet top-up.
     const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
-    if (dow === 1) add({ type: 'transfer', amountMinor: 1_000_00, accountId: 'demo-scb', toAccountId: 'demo-cash', description: 'ATM withdrawal', occurredAt: at(d, 8, 15) });
-    if (dow === 4) add({ type: 'transfer', amountMinor: 500_00, accountId: 'demo-scb', toAccountId: 'demo-truemoney', description: 'Top-up', occurredAt: at(d, 12) });
+    // Sized so neither wallet runs dry: cash spend is ~500/week, e-wallet ~800/week.
+    if (dow === 1) add({ type: 'transfer', amountMinor: 600_00, accountId: 'demo-scb', toAccountId: 'demo-cash', description: 'ATM withdrawal', occurredAt: at(d, 8, 15) });
+    if (dow === 1 || dow === 4) add({ type: 'transfer', amountMinor: 500_00, accountId: 'demo-scb', toAccountId: 'demo-truemoney', description: 'Top-up', occurredAt: at(d, 7, 30) });
     // Daily food and transport.
-    add({ type: 'expense', amountMinor: between(45, 95) * 100, accountId: 'demo-cash', merchant: pick(['Sukiya', '7-Eleven', 'Noodle stall']), occurredAt: at(d, 12, between(0, 50)) });
+    add({ type: 'expense', amountMinor: between(45, 95) * 100, accountId: 'demo-cash', merchant: pick(['Sukiya', '7-Eleven', 'Noodle stall']), categoryId: 'cat-food', occurredAt: at(d, 12, between(0, 50)) });
     if (rand() > 0.35) add({ type: 'expense', amountMinor: between(60, 180) * 100, accountId: 'demo-truemoney', merchant: pick(['Starbucks', 'GrabFood', 'Sukiya']), occurredAt: at(d, 18, between(0, 50)) });
     if (dow >= 1 && dow <= 5) add({ type: 'expense', amountMinor: between(32, 62) * 100, accountId: 'demo-truemoney', merchant: pick(['BTS Skytrain', 'MRT']), occurredAt: at(d, 8, between(0, 30)) });
     if (rand() > 0.9) add({ type: 'expense', amountMinor: between(250, 1_800) * 100, accountId: 'demo-scb', merchant: pick(['Shopee', 'Lazada', 'Boots']), occurredAt: at(d, 21) });
