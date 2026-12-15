@@ -57,6 +57,12 @@ To enable Google sign-in and cross-device sync, follow [docs/FIREBASE_SETUP.md](
 | `npm run icons` | Regenerate PWA icons from `public/mark.svg` |
 | `npm run check` | Lint, typecheck, unit tests and build |
 
+On macOS, install Java with `brew install openjdk@21`. Homebrew keeps it off the default `PATH`, so run the rules tests with:
+
+```bash
+PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH" npm run test:rules
+```
+
 ## Deployment
 
 The app is a static site for GitHub Pages:
