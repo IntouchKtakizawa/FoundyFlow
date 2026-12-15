@@ -1,0 +1,21 @@
+node_modules
+dist
+dev-dist
+coverage
+playwright-report
+test-results
+*.log
+.DS_Store
+# Firebase config and any local secrets stay out of git
+.env
+.env.*
+!.env.example
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+# Never commit financial data: backups and exports
+*.foundyledger.json
+*.foundyledger.enc.json
+foundyledger-backup-*.json
+foundyledger-*.csv
