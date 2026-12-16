@@ -21,7 +21,7 @@ export function UpdatePrompt() {
     <div className="no-print pointer-events-none fixed inset-x-0 top-3 z-[60] flex justify-center px-3" role="status" aria-live="polite">
       <div className="card print-shadow pointer-events-auto flex w-full max-w-md items-center gap-3 px-3 py-2.5 text-sm">
         {needRefresh ? <RefreshCw className="size-4 text-blue" aria-hidden /> : <WifiOff className="size-4 text-ok" aria-hidden />}
-        <span className="flex-1">{needRefresh ? 'A new version of FoundyLedger is available.' : 'FoundyLedger is ready to work offline.'}</span>
+        <span className="flex-1">{needRefresh ? 'A new version of FoundyFlow is available.' : 'FoundyFlow is ready to work offline.'}</span>
         {needRefresh && (
           <button type="button" className="btn btn-primary btn-sm" onClick={() => void updateServiceWorker(true)}>
             Update

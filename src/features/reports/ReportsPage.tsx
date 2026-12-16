@@ -4,6 +4,7 @@ import { useAudit } from '../../app/AppContexts';
 import { useDerived, useLedger, useSettings } from '../../app/StoreContext';
 import { useFormat } from '../../hooks/useFormat';
 import { Button, Card, Field, Input, PageHeader, Select, cx } from '../../components/ui';
+import { LogoMark } from '../../components/Logo';
 import { addDays, addMonths, RANGE_LABELS, RANGE_PRESETS, resolveRange, type RangePreset } from '../../lib/dates';
 import { downloadText } from '../../lib/download';
 import { APP_NAME, APP_VERSION, PUBLISHER } from '../../lib/version';
@@ -170,7 +171,7 @@ function ReportView({ report, generatedAt }: { report: Report; generatedAt: stri
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-rule pb-4">
         <div>
           <p className="label flex items-center gap-1.5">
-            <img src={`${import.meta.env.BASE_URL}mark.svg`} alt="" className="size-4" />
+            <LogoMark className="size-4" />
             {APP_NAME} · {PUBLISHER}
           </p>
           <h2 className="mt-1 text-xl font-semibold">{report.title}</h2>

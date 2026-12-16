@@ -99,7 +99,7 @@ export async function signOutAndClear(): Promise<void> {
   try {
     await clearIndexedDbPersistence(db);
   } catch (e) {
-    console.warn('[FoundyLedger] Could not clear the offline cache; another tab may still be open.', e instanceof Error ? e.message : '');
+    console.warn('[FoundyFlow] Could not clear the offline cache; another tab may still be open.', e instanceof Error ? e.message : '');
   }
   sessionStorage.clear();
   window.location.reload();

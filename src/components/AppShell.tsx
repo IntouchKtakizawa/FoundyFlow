@@ -29,6 +29,7 @@ import { useAudit, useEditor } from '../app/AppContexts';
 import { useStoreContext, useSync } from '../app/StoreContext';
 import { APP_VERSION } from '../lib/version';
 import { Button, IconButton, cx } from './ui';
+import { LogoMark, Wordmark } from './Logo';
 import { Modal } from './Modal';
 import { DateRangePicker } from './DateRangePicker';
 
@@ -50,10 +51,10 @@ const SHOW_RANGE = ['/', '/analytics', '/transactions'];
 function Brand({ collapsed }: { collapsed?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <img src={`${import.meta.env.BASE_URL}mark.svg`} alt="" className="size-7 shrink-0 rounded-[2px]" width={28} height={28} />
+      <LogoMark className="size-7" title={collapsed ? 'FoundyFlow' : undefined} />
       {!collapsed && (
         <div className="leading-tight">
-          <p className="font-semibold tracking-tight">FoundyLedger</p>
+          <p><Wordmark /></p>
           <p className="label !text-[0.625rem]">by DevFoundy</p>
         </div>
       )}
@@ -254,7 +255,7 @@ function MobileNav() {
         <div className="mt-4 space-y-3 border-t border-rule pt-3">
           <div className="flex items-center justify-between">
             <SyncIndicator />
-            <span className="label">FoundyLedger v{APP_VERSION}</span>
+            <span className="label">FoundyFlow v{APP_VERSION}</span>
           </div>
           <UserBlock collapsed={false} />
         </div>
@@ -354,7 +355,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="lg:hidden">
             <Brand collapsed />
           </div>
-          <p className="truncate font-medium lg:hidden">{current?.label ?? 'FoundyLedger'}</p>
+          <p className="truncate font-medium lg:hidden">{current?.label ?? 'FoundyFlow'}</p>
           <div className="ml-auto flex items-center gap-2">
             {SHOW_RANGE.includes(pathname) && <DateRangePicker />}
             <span className="lg:hidden">

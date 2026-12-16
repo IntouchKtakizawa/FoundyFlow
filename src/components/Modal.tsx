@@ -14,6 +14,8 @@ export function Modal({
   footer,
   size = 'md',
   description,
+  sheet,
+  className,
 }: {
   open: boolean;
   onClose: () => void;
@@ -22,6 +24,9 @@ export function Modal({
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
   description?: string;
+  /** Below the `sm` breakpoint, present as a bottom sheet instead of a centred dialog. */
+  sheet?: boolean;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -45,10 +50,13 @@ export function Modal({
       className={cx(
         'card m-auto w-[calc(100%-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-hidden p-0 text-ink backdrop:bg-black/40',
         size === 'sm' ? 'max-w-md' : size === 'lg' ? 'max-w-3xl' : 'max-w-xl',
+        sheet ? 'modal-sheet' : 'modal-dialog',
+        className,
       )}
     >
       {open && (
-        <div className="flex max-h-[calc(100dvh-1.5rem)] flex-col">
+        <div className={cx('flex flex-col', sheet ? 'max-h-[calc(100dvh-1.5rem)] max-sm:max-h-[90dvh]' : 'max-h-[calc(100dvh-1.5rem)]')}>
+          {sheet && <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-rule sm:hidden" />}
           <header className="flex items-start justify-between gap-3 border-b border-rule px-5 py-3">
             <div>
               <h2 id={titleId} className="text-lg font-semibold">
@@ -61,7 +69,7 @@ export function Modal({
             </IconButton>
           </header>
           <div className="overflow-y-auto px-5 py-4">{children}</div>
-          {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-rule px-5 py-3">{footer}</footer>}
+          {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-rule px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</footer>}
         </div>
       )}
     </dialog>

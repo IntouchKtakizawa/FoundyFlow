@@ -9,6 +9,7 @@ import { DATE_FORMATS } from '../../types/schemas';
 import { formatDayKey } from '../../lib/dates';
 import { APP_VERSION, TAGLINE } from '../../lib/version';
 import { Button, Field, Select, cx } from '../../components/ui';
+import { LogoMark } from '../../components/Logo';
 import { AccountForm } from '../accounts/AccountForm';
 
 const STEPS = ['Welcome', 'Preferences', 'First account', 'Start'] as const;
@@ -44,9 +45,9 @@ export function Onboarding() {
         <div className="card print-shadow animate-enter p-6 sm:p-8" key={step}>
           {step === 0 && (
             <div>
-              <img src={`${import.meta.env.BASE_URL}mark.svg`} alt="" className="mb-5 size-10 rounded-[2px]" width={40} height={40} />
+              <LogoMark className="mb-5 size-11" />
               <p className="label">DevFoundy · v{APP_VERSION}</p>
-              <h1 className="mt-1 text-3xl font-semibold">Welcome to FoundyLedger</h1>
+              <h1 className="mt-1 text-3xl font-semibold">Welcome to FoundyFlow</h1>
               <p className="mt-2 text-muted">{TAGLINE} Record income and spending across your accounts, check them against your real balances, and spot anything that doesn’t add up.</p>
               <p className="mt-4 text-sm text-muted">
                 {mode === 'cloud'
@@ -149,7 +150,7 @@ export function Onboarding() {
               </p>
               <div className="mt-6 flex flex-wrap gap-2">
                 <Button variant="primary" onClick={() => void finish(!!createdId)}>
-                  {createdId ? 'Record a transaction' : 'Open FoundyLedger'}
+                  {createdId ? 'Record a transaction' : 'Open FoundyFlow'}
                 </Button>
                 {createdId && <Button onClick={() => void finish(false)}>Go to overview</Button>}
               </div>

@@ -1,5 +1,5 @@
 /**
- * Canonical data contract for FoundyLedger.
+ * Canonical data contract for FoundyFlow (formerly FoundyLedger).
  *
  * Every entity is validated with these schemas before it is written to either
  * backend (Dexie in local/demo mode, Firestore in cloud mode) and when it is

@@ -1,6 +1,6 @@
 # Security and privacy
 
-## What FoundyLedger stores, and where
+## What FoundyFlow stores, and where
 
 | Mode | Location | Encryption |
 | --- | --- | --- |

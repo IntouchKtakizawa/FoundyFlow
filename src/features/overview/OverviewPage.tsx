@@ -14,6 +14,7 @@ import { budgetProgress } from '../../domain/budgets';
 import { upcomingOccurrences } from '../../domain/recurring';
 import { RANGE_LABELS, addDays, addMonths, dayKey, eachDay, formatMonthKey, parseDayKey, resolveRange, startOfDayKey } from '../../lib/dates';
 import { ACCOUNT_TYPE_LABELS } from '../../domain/defaults';
+import { OverviewCalendar } from './OverviewCalendar';
 
 export default function OverviewPage() {
   const snap = useLedger();
@@ -99,6 +100,7 @@ export default function OverviewPage() {
   return (
     <>
       <PageHeader title="Overview" description={`${rangeLabel} · amounts in ${cur}`} />
+      <OverviewCalendar />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
           label="Total balance"
@@ -128,7 +130,7 @@ export default function OverviewPage() {
         </p>
       )}
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Balance history" id="ov-balance" className="lg:col-span-2">
           <BalanceLine data={data.history} money={money} compact={compact} label={`Combined ${cur} balance over time`} />
         </Card>
@@ -151,7 +153,7 @@ export default function OverviewPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={`Income vs spending · ${rangeLabel}`} id="ov-bars">
           {data.summary.count ? <IncomeExpenseBars data={data.bars} money={money} compact={compact} label="Income and spending by period" /> : <EmptyState title="No income or spending in this period" />}
         </Card>
@@ -160,7 +162,7 @@ export default function OverviewPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Recent transactions" id="ov-recent" className="lg:col-span-2" actions={<Link className="text-xs text-blue hover:underline" to="/transactions">View all</Link>} bodyClassName="p-2">
           {snap.transactions.length ? (
             <ul>

@@ -182,7 +182,7 @@ function RestoreCard() {
           reset();
         }}
       >
-        Everything currently in FoundyLedger{mode === 'cloud' ? ' (including other devices)' : ''} will be deleted and replaced with the backup. This cannot be undone.
+        Everything currently in FoundyFlow{mode === 'cloud' ? ' (including other devices)' : ''} will be deleted and replaced with the backup. This cannot be undone.
       </ConfirmDialog>
     </Card>
   );

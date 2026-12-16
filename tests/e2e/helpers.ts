@@ -6,15 +6,16 @@ export function stat(page: Page, label: string | RegExp): Locator {
 }
 
 /** Fresh app → onboarding → create an SCB account with an opening balance. */
-export async function onboardWithScb(page: Page, opening = '10000') {
+export async function onboardWithScb(page: Page, opening = '10000', openingDate?: string) {
   await page.goto('./');
-  await expect(page.getByRole('heading', { name: 'Welcome to FoundyLedger' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to FoundyFlow' })).toBeVisible();
   await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page.getByRole('heading', { name: 'Your preferences' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'Add your first account' })).toBeVisible();
   await page.getByRole('button', { name: 'SCB', exact: true }).click();
   await page.locator('#acct-opening').fill(opening);
+  if (openingDate) await page.locator('#acct-date').fill(openingDate);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'You’re ready' })).toBeVisible();
   await page.getByRole('button', { name: 'Go to overview' }).click();

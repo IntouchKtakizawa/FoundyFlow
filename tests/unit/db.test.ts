@@ -189,7 +189,7 @@ describe('backup and restore', () => {
 
   it('rejects malformed or inconsistent backups without writing', async () => {
     await expect(parseBackup('not json')).rejects.toThrow(/JSON/);
-    await expect(parseBackup('{"format":"other"}')).rejects.toThrow(/not a FoundyLedger/);
+    await expect(parseBackup('{"format":"other"}')).rejects.toThrow(/not a FoundyFlow/);
     const bad = JSON.stringify({
       format: 'foundyledger-backup', schemaVersion: 2, appVersion: '0.1.0', exportedAt: 'x',
       data: { transactions: [{ id: 't', type: 'expense', amountMinor: 1.5, accountId: 'a', occurredAt: '2026-01-01T00:00:00Z', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', rev: 1 }] },

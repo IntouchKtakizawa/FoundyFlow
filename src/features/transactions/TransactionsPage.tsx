@@ -5,7 +5,7 @@ import { useEditor, useRange } from '../../app/AppContexts';
 import { useDerived, useLedger, useService, useSettings } from '../../app/StoreContext';
 import { useFormat } from '../../hooks/useFormat';
 import { useToast } from '../../components/Toast';
-import { Modal, ConfirmDialog } from '../../components/Modal';
+import { Modal } from '../../components/Modal';
 import { Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader, Select, cx } from '../../components/ui';
 import { TRANSACTION_TYPES, type Transaction } from '../../types/schemas';
 import { inRange, RANGE_LABELS } from '../../lib/dates';
@@ -15,6 +15,7 @@ import { transactionsToCsv } from '../../lib/csv';
 import { downloadText } from '../../lib/download';
 import { TYPE_LABELS } from './TransactionEditor';
 import { TxAmount, TxListItem, TypeIcon, txTitle } from './TxBits';
+import { DeleteTransactionsDialog } from './DeleteTransactions';
 
 type SortKey = 'date' | 'amount' | 'title' | 'category' | 'account';
 const PAGE_SIZE = 50;
@@ -25,8 +26,6 @@ export default function TransactionsPage() {
   const { accountsById, categoriesById } = useDerived();
   const { range, preset } = useRange();
   const editor = useEditor();
-  const service = useService();
-  const toast = useToast();
   const fmt = useFormat();
   const [params, setParams] = useSearchParams();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -107,21 +106,6 @@ export default function TransactionsPage() {
   const visible = filtered.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
   const selectedTxs = filtered.filter((t) => selected.has(t.id));
   const activeFilters = [account, category, type, minAmt, maxAmt].filter(Boolean).length;
-
-  const deleteWithUndo = async (txs: Transaction[]) => {
-    await service.deleteTransactions(txs);
-    setSelected(new Set());
-    setDetail(null);
-    toast.success(`${txs.length === 1 ? 'Transaction' : `${txs.length} transactions`} deleted`, {
-      label: 'Undo',
-      run: () => {
-        service
-          .restoreTransactions(txs)
-          .then(() => toast.success('Restored'))
-          .catch((e: unknown) => toast.error(e instanceof Error ? e.message : 'Could not restore'));
-      },
-    });
-  };
 
   const toggleSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'date' || key === 'amount' ? 'desc' : 'asc' }));
   return (
@@ -317,16 +301,14 @@ export default function TransactionsPage() {
         />
       )}
 
-      <ConfirmDialog
-        open={!!confirmDelete}
-        title={confirmDelete && confirmDelete.length > 1 ? `Delete ${confirmDelete.length} transactions?` : 'Delete this transaction?'}
-        confirmLabel="Delete"
-        danger
+      <DeleteTransactionsDialog
+        transactions={confirmDelete}
         onClose={() => setConfirmDelete(null)}
-        onConfirm={() => deleteWithUndo(confirmDelete ?? [])}
-      >
-        <p>Balances and reports will update immediately. You can undo straight after deleting, and the deletion is recorded in the audit history.</p>
-      </ConfirmDialog>
+        onDeleted={() => {
+          setSelected(new Set());
+          setDetail(null);
+        }}
+      />
 
       <BulkCategorise open={bulkCat} onClose={() => setBulkCat(false)} txs={selectedTxs} onDone={() => setSelected(new Set())} />
     </>

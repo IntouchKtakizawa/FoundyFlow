@@ -1,6 +1,6 @@
 # Firebase setup (Google sign-in and sync)
 
-FoundyLedger is hosted on GitHub Pages. Firebase provides only Authentication and Firestore. Everything below fits the free **Spark** plan. **Do not upgrade to Blaze or add billing for this app.**
+FoundyFlow is hosted on GitHub Pages. Firebase provides only Authentication and Firestore. Everything below fits the free **Spark** plan. **Do not upgrade to Blaze or add billing for this app.**
 
 ## 1. Create the project
 
@@ -37,7 +37,7 @@ npx firebase-tools@15 deploy --only firestore:rules --project <your-project-id>
 ## 5. Register the web app
 
 1. Go to **Project settings → General → Your apps → Web (`</>`)**.
-2. Register it as "FoundyLedger". Firebase Hosting is not needed.
+2. Register it as "FoundyFlow". Firebase Hosting is not needed.
 3. Copy these six values:
 
 | Variable | Config key |
@@ -71,7 +71,7 @@ App Check reduces abuse of your Firebase project from other sites.
 
 ## Free-tier budget (Spark)
 
-| Resource | Free per day | What FoundyLedger uses |
+| Resource | Free per day | What FoundyFlow uses |
 | --- | --- | --- |
 | Firestore document reads | 50,000 | A cold start reads every document once, for example about 1,500 for a year of daily use. Afterwards the offline cache and listener resume tokens read only changes. |
 | Firestore writes / deletes | 20,000 / 20,000 | One per change, plus one history entry |

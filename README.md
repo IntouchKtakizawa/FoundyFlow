@@ -1,10 +1,12 @@
-# FoundyLedger
+# FoundyFlow
 
-**Know where your money goes.** A personal finance and auditing app by DevFoundy.
+<img src="public/brand/foundyflow-logo-light.svg" alt="FoundyFlow" height="40" />
 
-FoundyLedger is a record-keeping tool. You record income, spending, transfers and refunds across your bank accounts, cash and e-wallets. It works out every balance from your records, checks them against your real balances, and points out entries that look inconsistent. It never connects to a bank, never asks for banking credentials, and never invents transactions.
+**Know where your money goes.** A personal finance and auditing app by DevFoundy (formerly FoundyLedger).
 
-Version 0.1.0 · MIT licence · Defaults: English, Thai baht (THB), Asia/Bangkok.
+FoundyFlow is a record-keeping tool. You record income, spending, transfers and refunds across your bank accounts, cash and e-wallets. It works out every balance from your records, checks them against your real balances, and points out entries that look inconsistent. It never connects to a bank, never asks for banking credentials, and never invents transactions.
+
+Version 0.2.0 · MIT licence · Defaults: English, Thai baht (THB), Asia/Bangkok.
 
 ## Features
 

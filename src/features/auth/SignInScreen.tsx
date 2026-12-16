@@ -3,6 +3,7 @@ import { FlaskConical, Lock, RefreshCw, ShieldCheck } from 'lucide-react';
 import { describeAuthError, signInWithGoogle } from '../../lib/firebase';
 import { APP_VERSION, TAGLINE } from '../../lib/version';
 import { Button, ErrorNote } from '../../components/ui';
+import { LogoMark, Wordmark } from '../../components/Logo';
 
 function GoogleG() {
   return (
@@ -22,9 +23,9 @@ export function SignInScreen({ initialError, onDemo }: { initialError: string | 
     <div className="flex min-h-dvh items-center justify-center px-4 py-10">
       <main className="w-full max-w-md">
         <div className="card print-shadow p-6 sm:p-8">
-          <img src={`${import.meta.env.BASE_URL}mark.svg`} alt="" className="mb-6 size-10 rounded-[2px]" width={40} height={40} />
+          <LogoMark className="mb-6 size-12" />
           <p className="label mb-1">DevFoundy · v{APP_VERSION}</p>
-          <h1 className="text-3xl font-semibold">FoundyLedger</h1>
+          <h1 className="text-3xl"><Wordmark /></h1>
           <p className="mt-1 text-muted">{TAGLINE}</p>
           <ul className="mt-6 space-y-2 text-sm">
             <li className="flex gap-2">
@@ -33,7 +34,7 @@ export function SignInScreen({ initialError, onDemo }: { initialError: string | 
             </li>
             <li className="flex gap-2">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-blue" aria-hidden />
-              Only your Google account can read your records. FoundyLedger never asks for bank logins, PINs or OTPs.
+              Only your Google account can read your records. FoundyFlow never asks for bank logins, PINs or OTPs.
             </li>
             <li className="flex gap-2">
               <Lock className="mt-0.5 size-4 shrink-0 text-blue" aria-hidden />

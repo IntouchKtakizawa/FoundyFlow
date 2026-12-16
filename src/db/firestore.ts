@@ -113,7 +113,7 @@ export class CloudStore implements DataStore {
     for (const [id, raw] of this.data.get(name)!) {
       const r = safeParseEntity(name, { ...(raw as object), id });
       if (r.ok) out.push(r.value);
-      else console.warn(`[FoundyLedger] Skipped an invalid ${name} record.`);
+      else console.warn(`[FoundyFlow] Skipped an invalid ${name} record.`);
     }
     return out;
   }

@@ -81,7 +81,7 @@ function parseRows<K extends CollectionName>(name: K, rows: Row[]): EntityOf<K>[
   for (const row of rows) {
     const r = safeParseEntity(name, row);
     if (r.ok) out.push(r.value);
-    else console.warn(`[FoundyLedger] Skipped an invalid ${name} record (${row.id}).`);
+    else console.warn(`[FoundyFlow] Skipped an invalid ${name} record (${row.id}).`);
   }
   return out;
 }

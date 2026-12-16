@@ -10,7 +10,7 @@
    - Enter today's balance as the **opening balance**, or the balance on the day you start tracking.
 3. **You can skip any step** and set things up later from Accounts and Settings.
 
-If this copy of FoundyLedger has sync enabled, sign in with Google first. Your data then follows you to every device where you sign in.
+If this copy of FoundyFlow has sync enabled, sign in with Google first. Your data then follows you to every device where you sign in.
 
 ## Recording money
 
@@ -26,9 +26,19 @@ Press **Add** (or `N`) and choose a type:
 
 Tips:
 
-- **Categories:** type the merchant and FoundyLedger suggests a category from your rules (Sukiya → Food, BTS → Transport). You can always change it.
+- **Categories:** type the merchant and FoundyFlow suggests a category from your rules (Sukiya → Food, BTS → Transport). You can always change it.
 - **Duplicates:** if an identical entry was recorded shortly before, you are asked to confirm.
 - **Transfers between currencies:** you must enter the amount received. Nothing is converted automatically.
+
+## The overview calendar
+
+The calendar at the top of the Overview shows one month at a time.
+
+- **Day cells:** each day shows its income (+) and expenses (−) in your display currency. A dot marks every day with recorded transactions. Today has an orange circle and the selected day is outlined.
+- **Moving around:** use the arrows to change month and **Today** to come back. On a keyboard, the arrow keys move between days and Page Up / Page Down change month.
+- **A day's breakdown:** select a day to see its total income, expenses, net cash flow and every transaction on it. You can edit or delete any of them there. On a phone it opens as a bottom sheet.
+- **Adding to a day:** **+ Add Transaction** opens the usual form with that date already filled in. It uses the current time if the day is today, otherwise midday. The calendar, the breakdown and the Overview figures update as soon as you save.
+- **What counts:** the figures follow the same rules as the rest of the app. Transfers and adjustments are listed but not counted, refunds reduce expenses, and days are calendar days in your time zone.
 
 ## Finding and fixing transactions
 
@@ -47,7 +57,7 @@ Tips:
 - **Reconcile:**
   1. Open your banking app or count your cash.
   2. Enter the actual balance.
-  3. FoundyLedger shows the expected balance, step by step, and the difference.
+  3. FoundyFlow shows the expected balance, step by step, and the difference.
   - A difference is recorded as a discrepancy. Look for missing or duplicate entries first. If you cannot explain it, you may record an explicit adjustment.
   - Nothing is changed automatically.
 - **Findings:** automatic checks such as possible duplicates, missing categories, negative balances and missed bills.
@@ -105,5 +115,5 @@ Settings → **Privacy & sync** explains where your data is stored. It also show
 ## Install and offline use
 
 - **Install:** use your browser's **Install** or **Add to Home Screen**.
-- **Offline:** after the first visit, FoundyLedger opens and works offline. In sync mode, changes upload when you reconnect.
+- **Offline:** after the first visit, FoundyFlow opens and works offline. In sync mode, changes upload when you reconnect.
 - **Updates:** when a new version is ready, a banner offers **Update**.

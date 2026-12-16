@@ -4,6 +4,7 @@ import { CloudOff, LogOut, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useDerived, useLedger, useService, useSettings, useStoreContext, useSync } from '../../app/StoreContext';
 import { useToast } from '../../components/Toast';
 import { Badge, Button, Card, Field, InfoNote, PageHeader, Select, Tabs } from '../../components/ui';
+import { LogoMark } from '../../components/Logo';
 import { COMMON_CURRENCIES, LOCALES } from '../../domain/defaults';
 import { DATE_FORMATS, type Settings } from '../../types/schemas';
 import { formatDayKey } from '../../lib/dates';
@@ -135,8 +136,8 @@ function PrivacySync() {
           )}
           {mode === 'local' && <li>Your ledger is stored only in this browser (IndexedDB). It is not uploaded anywhere. Clearing site data or losing this device deletes it, so export backups regularly.</li>}
           {mode === 'demo' && <li>You are using demo mode with synthetic data stored only in this browser. Leaving demo mode deletes it.</li>}
-          <li>Browser storage is not encrypted by FoundyLedger. Anyone with access to this device profile could read it. Use encrypted backups when you store copies elsewhere.</li>
-          <li>FoundyLedger has no analytics, advertising or tracking, and never asks for bank logins, PINs or full account numbers.</li>
+          <li>Browser storage is not encrypted by FoundyFlow. Anyone with access to this device profile could read it. Use encrypted backups when you store copies elsewhere.</li>
+          <li>FoundyFlow has no analytics, advertising or tracking, and never asks for bank logins, PINs or full account numbers.</li>
         </ul>
       </Card>
 
@@ -227,7 +228,7 @@ function About() {
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
       <Card>
         <div className="flex items-center gap-3">
-          <img src={`${import.meta.env.BASE_URL}mark.svg`} alt="" className="size-10" />
+          <LogoMark className="size-10" />
           <div>
             <p className="font-semibold">{APP_NAME}</p>
             <p className="text-sm text-muted">{TAGLINE}</p>
@@ -240,7 +241,7 @@ function About() {
         </dl>
         <p className="mt-4 flex items-start gap-2 text-xs text-muted">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-          FoundyLedger is a record-keeping tool. It is not financial, tax or legal advice, and it does not connect to your bank.
+          FoundyFlow is a record-keeping tool. It is not financial, tax or legal advice, and it does not connect to your bank.
         </p>
       </Card>
       <Card title="Changelog" id="about-changelog">

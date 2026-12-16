@@ -59,7 +59,7 @@ function Ledger() {
     if (!snap.ready || snap.settings || seededFor.current === store) return;
     seededFor.current = store;
     const run = mode === 'demo' ? seedDemo(service) : service.ensureSeeded();
-    run.catch((e) => console.error('[FoundyLedger] Initial setup failed', e instanceof Error ? e.message : ''));
+    run.catch((e) => console.error('[FoundyFlow] Initial setup failed', e instanceof Error ? e.message : ''));
   }, [snap.ready, snap.settings, service, mode, store]);
 
   if (!snap.ready || !snap.settings)

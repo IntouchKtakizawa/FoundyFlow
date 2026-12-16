@@ -1,6 +1,6 @@
 # Architecture
 
-FoundyLedger is a static single-page app: React 19, strict TypeScript and Vite. It has no server of its own. Data lives in one of two stores behind a single interface.
+FoundyFlow is a static single-page app: React 19, strict TypeScript and Vite. It has no server of its own. Data lives in one of two stores behind a single interface.
 
 ```
 UI (src/features, src/components)
