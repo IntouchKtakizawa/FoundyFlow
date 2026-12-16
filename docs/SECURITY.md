@@ -9,7 +9,7 @@
 | Signed in | Firestore `users/{uid}/…`, plus a Firestore offline cache in IndexedDB | Encrypted in transit (TLS) and at rest by Google. **Not end-to-end encrypted.** Google, and anyone with admin access to the Firebase project, can technically read it. |
 
 - **No bank access:** the app never asks for or stores bank logins, PINs or one-time codes. The account form warns against entering account numbers.
-- **No tracking:** there is no analytics, no advertising SDK, no telemetry and no third-party trackers.
+- **Website analytics:** FoundyFlow loads the Open Domains page analytics script. The app does not send ledger records to that service.
 - **Logging:** ESLint forbids `console.log` in application code, and financial records are never logged.
 
 ## Firestore security rules (`firestore.rules`)
@@ -45,7 +45,8 @@ Optional. If `VITE_FIREBASE_APPCHECK_SITE_KEY` is set, App Check starts with reC
 ## Browser hardening
 
 - **CSP:** production builds include a Content-Security-Policy:
-  - Scripts from self and the Google sign-in domains only.
+  - Scripts from self, the Google sign-in domains and `analytics.open-domains.com`.
+  - The analytics host is also allowed in `connect-src` for page analytics requests.
   - No inline scripts (the theme bootstrap is a separate file).
   - `object-src 'none'`, `base-uri 'self'` and `form-action 'self'`.
 - **PWA caching:**

@@ -93,7 +93,7 @@ The app is a static site for GitHub Pages:
   - Local mode keeps everything in your browser.
   - Signed-in mode stores your ledger in Firestore under your Google account. Security rules isolate it per user.
   - Your data is **not end-to-end encrypted**: Google and the Firebase project owner can technically access it.
-- **No tracking:** there is no analytics, advertising or tracking.
+- **Website analytics:** FoundyFlow uses Open Domains for page analytics.
 - **Leaving:** you can export everything and permanently delete everything.
 
 See [SECURITY.md](docs/SECURITY.md).
