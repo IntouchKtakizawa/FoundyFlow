@@ -9,16 +9,16 @@ const base = process.env.BASE_PATH ?? '/FoundyFlow/';
 
 /**
  * Production-only Content Security Policy. GitHub Pages cannot send headers,
- * so the policy ships as a meta tag. The Google/Firebase hosts are the ones the
- * Auth popup, Firestore and App Check need; nothing else may be contacted.
+ * so the policy ships as a meta tag. Allow the hosts needed for Firebase
+ * Auth, Firestore, App Check and Open Domains page analytics.
  */
 const csp = [
   "default-src 'self'",
-  "script-src 'self' https://apis.google.com https://www.google.com https://www.gstatic.com",
+  "script-src 'self' https://apis.google.com https://www.google.com https://www.gstatic.com https://analytics.open-domains.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://lh3.googleusercontent.com",
   "font-src 'self'",
-  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://www.google.com",
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://www.google.com https://analytics.open-domains.com",
   "frame-src https://*.firebaseapp.com https://accounts.google.com https://www.google.com",
   "worker-src 'self'",
   "manifest-src 'self'",
