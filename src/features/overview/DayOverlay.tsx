@@ -42,6 +42,12 @@ export function DayOverlay({ day, onClose, onNavigate }: { day: string | null; o
   const net = data?.summary.netCashFlowMinor ?? 0;
   const otherCurrency = data?.txs.some((t) => accountsById.get(t.accountId)?.currency !== cur) ?? false;
   const hasExcluded = data?.txs.some((t) => t.type === 'transfer' || t.type === 'adjustment') ?? false;
+  // Entries dated before their account's opening balance date are not counted (see flowTransactions).
+  const beforeOpening =
+    data?.txs.filter((t) => {
+      const a = accountsById.get(t.accountId);
+      return a && Date.parse(t.occurredAt) < Date.parse(a.openingDate);
+    }).length ?? 0;
 
   return (
     <>
@@ -91,12 +97,15 @@ export function DayOverlay({ day, onClose, onNavigate }: { day: string | null; o
                 <ChevronRight className="size-4" />
               </IconButton>
             </div>
-            {(data.summary.refundMinor > 0 || hasExcluded || otherCurrency) && (
+            {(data.summary.refundMinor > 0 || hasExcluded || otherCurrency || beforeOpening > 0) && (
               <p className="text-xs text-muted">
                 {[
                   data.summary.refundMinor > 0 ? `Expenses are after ${fmt.money(data.summary.refundMinor, cur)} of refunds.` : null,
                   hasExcluded ? 'Transfers and adjustments are listed but not counted.' : null,
                   otherCurrency ? `Totals include ${cur} accounts only.` : null,
+                  beforeOpening > 0
+                    ? `${beforeOpening === 1 ? '1 entry is' : `${beforeOpening} entries are`} dated before ${beforeOpening === 1 ? 'its' : 'their'} account’s opening balance date, so ${beforeOpening === 1 ? 'it is' : 'they are'} not counted. Change the opening date in Accounts to include ${beforeOpening === 1 ? 'it' : 'them'}.`
+                    : null,
                 ]
                   .filter(Boolean)
                   .join(' ')}

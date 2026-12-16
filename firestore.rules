@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// FoundyLedger security rules.
+// FoundyFlow security rules.
 // - Deny everything by default; only users/{uid}/... is reachable, and only by that uid.
 // - Every write is validated server-side (types, integer money, enums, sizes).
 // - Updates must carry rev == stored rev + 1, so a stale offline edit from another

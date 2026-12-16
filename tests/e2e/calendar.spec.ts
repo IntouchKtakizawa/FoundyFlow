@@ -94,6 +94,19 @@ test.describe('overview calendar', () => {
     await expect(dayCell(page, today)).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('explains entries dated before the account opening date', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'desktop only');
+    const today = zonedKey(new Date());
+    await onboardWithScb(page); // opening date = today
+    const prev15 = previousMonthKey(today, 15);
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    await dayCell(page, prev15).click();
+    await addFromOverlay(page, { type: 'Expense', amount: '80', merchant: 'Before opening', expectDate: new RegExp(`^${prev15}T12:00$`) });
+    const overlay = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Add Transaction' }) });
+    await expect(overlay.getByText('Before opening')).toBeVisible();
+    await expect(overlay.getByText(/dated before its account’s opening balance date/)).toBeVisible();
+  });
+
   test('the daily breakdown is a bottom sheet on phones', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile', 'mobile layout only');
     const today = zonedKey(new Date());
