@@ -205,7 +205,7 @@ describe('backup and restore', () => {
     const { store } = await seeded();
     const data = await store.exportAll();
     const text = await buildEncryptedBackup(data, 'correct horse battery');
-    expect(text).not.toContain('SCB');
+    expect(JSON.parse(text)).not.toHaveProperty('data');
     await expect(parseBackup(text)).rejects.toBeInstanceOf(BackupError);
     await expect(parseBackup(text, 'wrong passphrase!!')).rejects.toThrow(/passphrase/);
     const parsed = await parseBackup(text, 'correct horse battery');
