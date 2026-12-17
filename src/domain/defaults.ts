@@ -13,6 +13,8 @@ interface CategorySeed {
   color: string;
 }
 
+export const CHORE_CATEGORY_ID = 'cat-chore';
+
 export const DEFAULT_CATEGORIES: CategorySeed[] = [
   { id: 'cat-food', name: 'Food and drinks', kind: 'expense', icon: 'utensils', color: '#c4502f' },
   { id: 'cat-transport', name: 'Transport', kind: 'expense', icon: 'train-front', color: '#3339a9' },
@@ -26,6 +28,7 @@ export const DEFAULT_CATEGORIES: CategorySeed[] = [
   { id: 'cat-personal', name: 'Personal', kind: 'expense', icon: 'user', color: '#5c585b' },
   { id: 'cat-other-out', name: 'Other', kind: 'expense', icon: 'circle-dashed', color: '#5c585b' },
   { id: 'cat-allowance', name: 'Allowance', kind: 'income', icon: 'wallet', color: '#246b43' },
+  { id: CHORE_CATEGORY_ID, name: 'Chore', kind: 'income', icon: 'home', color: '#246b43' },
   { id: 'cat-gifts-in', name: 'Gifts', kind: 'income', icon: 'gift', color: '#246b43' },
   { id: 'cat-freelance', name: 'Freelance', kind: 'income', icon: 'briefcase', color: '#246b43' },
   { id: 'cat-business', name: 'Business income', kind: 'income', icon: 'building-2', color: '#246b43' },

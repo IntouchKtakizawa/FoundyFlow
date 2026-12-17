@@ -56,9 +56,9 @@ function Ledger() {
   const { mode, store } = useStoreContext();
   const seededFor = useRef<unknown>(null);
   useEffect(() => {
-    if (!snap.ready || snap.settings || seededFor.current === store) return;
+    if (!snap.ready || seededFor.current === store) return;
     seededFor.current = store;
-    const run = mode === 'demo' ? seedDemo(service) : service.ensureSeeded();
+    const run = mode === 'demo' && !snap.settings ? seedDemo(service) : service.ensureSeeded();
     run.catch((e) => console.error('[FoundyLedger] Initial setup failed', e instanceof Error ? e.message : ''));
   }, [snap.ready, snap.settings, service, mode, store]);
 

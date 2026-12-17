@@ -41,9 +41,34 @@ describe('LocalStore persistence', () => {
   it('seeds defaults idempotently', async () => {
     const { store, svc } = await seeded();
     const before = store.getSnapshot().categories.length;
-    expect(before).toBe(17);
+    expect(before).toBe(18);
+    expect(store.getSnapshot().categories).toContainEqual(expect.objectContaining({ id: 'cat-chore', name: 'Chore', kind: 'income' }));
     await svc.ensureSeeded();
-    expect((await store.exportAll()).categories).toHaveLength(17);
+    expect((await store.exportAll()).categories).toHaveLength(18);
+  });
+
+  it('adds Chore to an existing ledger without changing its records', async () => {
+    const { store, svc, cash } = await seeded();
+    await svc.createTransaction({
+      type: 'income',
+      amountMinor: 25_00,
+      accountId: cash.id,
+      categoryId: 'cat-allowance',
+      occurredAt: '2026-02-01T00:00:00.000Z',
+    });
+    await store.commit([{ kind: 'delete', collection: 'categories', id: 'cat-chore' }]);
+    await settle(store, () => !store.getSnapshot().categories.some((c) => c.id === 'cat-chore'));
+    const before = await store.exportAll();
+
+    await svc.ensureSeeded();
+    await settle(store, () => store.getSnapshot().categories.some((c) => c.id === 'cat-chore'));
+    await svc.ensureSeeded();
+
+    const after = await store.exportAll();
+    const added = after.categories.filter((c) => c.id === 'cat-chore');
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ name: 'Chore', kind: 'income', archived: false });
+    expect({ ...after, categories: after.categories.filter((c) => c.id !== 'cat-chore') }).toEqual(before);
   });
 
   it('persists data across store instances (reload)', async () => {
