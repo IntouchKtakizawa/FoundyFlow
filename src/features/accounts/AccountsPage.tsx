@@ -7,11 +7,12 @@ import { useFormat } from '../../hooks/useFormat';
 import { useToast } from '../../components/Toast';
 import { ConfirmDialog, Modal } from '../../components/Modal';
 import { Badge, Button, Card, EmptyState, IconButton, PageHeader, Tabs } from '../../components/ui';
-import { Swatch } from '../../components/Icon';
+import { Icon } from '../../components/Icon';
 import type { Account } from '../../types/schemas';
 import { ACCOUNT_TYPE_LABELS } from '../../domain/defaults';
 import { runningBalances, totalsByCurrency, touchesAccount } from '../../domain/ledger';
 import { AccountForm } from './AccountForm';
+import { readableInk } from './readableInk';
 import { TxAmount, TypeIcon, txTitle } from '../transactions/TxBits';
 
 export default function AccountsPage() {
@@ -82,24 +83,37 @@ export default function AccountsPage() {
             </EmptyState>
           </Card>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((a) => {
               const bal = balances.get(a.id) ?? 0;
               return (
-                <li key={a.id} className="card animate-enter flex flex-col">
-                  <button type="button" className="flex flex-1 items-start gap-3 p-4 text-left hover:bg-surface-2" onClick={() => setViewing(a)}>
-                    <Swatch icon={a.icon} color={a.color} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{a.name}</span>
-                      <span className="block text-xs text-muted">
-                        {ACCOUNT_TYPE_LABELS[a.type]}
-                        {a.institution ? ` · ${a.institution}` : ''} · {a.currency}
+                <li key={a.id} className="card animate-enter flex flex-col overflow-hidden">
+                  {/* Wallet-style face. Text is pure black or white, whichever reads better on the account colour. */}
+                  <button
+                    type="button"
+                    className="flex min-h-44 flex-1 flex-col justify-between gap-6 p-4 text-left transition-[filter] hover:brightness-105 focus-visible:-outline-offset-4 focus-visible:outline-current"
+                    style={{ background: a.color, color: readableInk(a.color) }}
+                    onClick={() => setViewing(a)}
+                  >
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block truncate text-base font-semibold">{a.name}</span>
+                        <span className="block truncate text-xs">
+                          {ACCOUNT_TYPE_LABELS[a.type]}
+                          {a.institution ? ` · ${a.institution}` : ''} · {a.currency}
+                        </span>
                       </span>
-                      <span className={`tnum mt-2 block text-xl font-semibold ${bal < 0 ? 'text-bad' : ''}`}>{fmt.money(bal, a.currency)}</span>
-                      <span className="block text-xs text-muted">{counts.get(a.id) ?? 0} transactions · opened {fmt.date(a.openingDate)}</span>
+                      <Icon name={a.icon} className="size-6 shrink-0" />
+                    </span>
+                    <span>
+                      <span className="tnum block break-words text-3xl font-semibold tracking-tight">{fmt.money(bal, a.currency)}</span>
+                      <span className="block text-xs">
+                        {bal < 0 ? 'Below zero · ' : ''}
+                        {counts.get(a.id) ?? 0} transactions · opened {fmt.date(a.openingDate)}
+                      </span>
                     </span>
                   </button>
-                  <div className="flex items-center gap-1 border-t border-rule px-2 py-1.5">
+                  <div className="flex items-center gap-1 px-2 py-1.5">
                     <Button size="sm" variant="ghost" icon={<Scale className="size-3.5" />} onClick={() => navigate(`/audit?reconcile=${a.id}`)}>Reconcile</Button>
                     <span className="flex-1" />
                     <IconButton label={`Edit ${a.name}`} onClick={() => setEditing(a)}><Pencil className="size-4" /></IconButton>

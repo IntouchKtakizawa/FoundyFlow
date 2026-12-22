@@ -3,7 +3,7 @@
  * are excluded, and only accounts in the budget's currency count.
  */
 import type { Account, Budget, Transaction } from '../types/schemas';
-import { type DateRange, addDays, addMonths, dayKey, parseDayKey, resolveRange, startOfDayKey } from '../lib/dates';
+import { type DateRange, addDays, addMonths, dayKey, diffDays, parseDayKey, resolveRange, startOfDayKey } from '../lib/dates';
 import { flowTransactions } from './analytics';
 import { refundCategory } from './analytics';
 
@@ -83,4 +83,31 @@ export function budgetHistory(
   const out: BudgetProgress[] = [];
   for (let i = months; i >= 1; i--) out.push(budgetProgress(budget, txs, accounts, now, timeZone, -i));
   return out;
+}
+
+export interface BudgetPace {
+  phase: 'upcoming' | 'active' | 'ended';
+  /** Share of the period that has passed, today included (0–100). */
+  elapsedPercent: number;
+  /** What an even spend would have used by the end of today. */
+  expectedMinor: number;
+  /** Days left, today included. */
+  daysLeft: number;
+  /** Even daily amount that keeps the rest of the period within plan. */
+  dailyMinor: number;
+}
+
+/** How spending compares with the time that has passed in the period. */
+export function budgetPace(p: BudgetProgress, todayKey: string): BudgetPace {
+  const total = diffDays(p.period.fromKey, p.period.toKey) + 1;
+  const elapsed = Math.min(total, Math.max(0, diffDays(p.period.fromKey, todayKey) + 1));
+  const phase = todayKey < p.period.fromKey ? 'upcoming' : todayKey > p.period.toKey ? 'ended' : 'active';
+  const daysLeft = phase === 'ended' ? 0 : phase === 'upcoming' ? total : total - elapsed + 1;
+  return {
+    phase,
+    elapsedPercent: (elapsed / total) * 100,
+    expectedMinor: Math.round((p.budget.amountMinor * elapsed) / total),
+    daysLeft,
+    dailyMinor: daysLeft ? Math.floor(Math.max(0, p.remainingMinor) / daysLeft) : 0,
+  };
 }

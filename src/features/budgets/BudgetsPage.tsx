@@ -1,56 +1,90 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { Archive, ArchiveRestore, Pencil, PiggyBank, Plus, Trash2 } from 'lucide-react';
 import { useDerived, useLedger, useService, useSettings } from '../../app/StoreContext';
 import { useFormat } from '../../hooks/useFormat';
 import { useToast } from '../../components/Toast';
 import { ConfirmDialog, Modal } from '../../components/Modal';
-import { Badge, Button, Card, EmptyState, ErrorNote, Field, IconButton, Input, PageHeader, Progress, Select, Tabs, cx } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorNote, Field, IconButton, Input, PageHeader, Select, Tabs, cx } from '../../components/ui';
 import { Swatch } from '../../components/Icon';
-import { budgetHistory, budgetProgress, type BudgetProgress } from '../../domain/budgets';
+import { budgetHistory, budgetPace, budgetProgress, type BudgetProgress } from '../../domain/budgets';
 import type { Budget } from '../../types/schemas';
 import { minorToDecimalString, parseMoney } from '../../lib/money';
 import { COMMON_CURRENCIES } from '../../domain/defaults';
+import { GoalForm, GoalsSection } from './Goals';
+import { Meter, Segmented } from './parts';
 
 const STATE_COPY = { ok: 'On track', warning: 'Approaching limit', over: 'Over budget' } as const;
 
 export default function BudgetsPage() {
-  const snap = useLedger();
-  const settings = useSettings();
-  const [tab, setTab] = useState<'active' | 'archived'>('active');
+  const [params, setParams] = useSearchParams();
+  const section = params.get('tab') === 'goals' ? 'goals' : 'budgets';
   const [editing, setEditing] = useState<Budget | 'new' | null>(null);
-  const now = useMemo(() => new Date(), []);
-  const budgets = snap.budgets.filter((b) => (tab === 'active' ? !b.archived : b.archived));
-  const progress = useMemo(
-    () => budgets.map((b) => budgetProgress(b, snap.transactions, snap.accounts, now, settings.timeZone)),
-    [budgets, snap.transactions, snap.accounts, now, settings.timeZone],
-  );
+  const [newGoal, setNewGoal] = useState(false);
 
   return (
     <>
       <PageHeader
         title="Budgets"
-        description="Spending plans for a month or a custom period. Refunds reduce spending; transfers and adjustments are not counted."
-        actions={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>New budget</Button>}
+        description={
+          section === 'budgets'
+            ? 'Spending plans for a month or a custom period. Refunds reduce spending; transfers and adjustments are not counted.'
+            : 'Track money you set aside. Goals never create transactions or change account balances.'
+        }
+        actions={
+          <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => (section === 'budgets' ? setEditing('new') : setNewGoal(true))}>
+            {section === 'budgets' ? 'New budget' : 'New goal'}
+          </Button>
+        }
       />
-      <Tabs label="Budget lists" value={tab} onChange={setTab} items={[{ value: 'active', label: 'Active' }, { value: 'archived', label: 'Archived' }]} />
+      <Tabs
+        label="Planning"
+        value={section}
+        onChange={(v) => setParams(v === 'goals' ? { tab: 'goals' } : {}, { replace: true })}
+        items={[{ value: 'budgets', label: 'Budgets' }, { value: 'goals', label: 'Savings goals' }]}
+      />
       <div className="mt-4">
-        {progress.length === 0 ? (
-          <Card>
-            <EmptyState
-              icon={<PiggyBank className="size-8 text-muted" />}
-              title={tab === 'active' ? 'No budgets yet' : 'No archived budgets'}
-              action={tab === 'active' ? <Button variant="primary" onClick={() => setEditing('new')}>Create a budget</Button> : undefined}
-            >
-              {tab === 'active' && 'Set a monthly amount for everything, or for one category such as Food.'}
-            </EmptyState>
-          </Card>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {progress.map((p) => <BudgetCard key={p.budget.id} p={p} onEdit={() => setEditing(p.budget)} />)}
-          </div>
-        )}
+        {section === 'budgets' ? <BudgetList onNew={() => setEditing('new')} onEdit={setEditing} /> : <GoalsSection onNew={() => setNewGoal(true)} />}
       </div>
       {editing && <BudgetForm budget={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {newGoal && <GoalForm onClose={() => setNewGoal(false)} />}
+    </>
+  );
+}
+
+function BudgetList({ onNew, onEdit }: { onNew: () => void; onEdit: (b: Budget) => void }) {
+  const snap = useLedger();
+  const settings = useSettings();
+  const [tab, setTab] = useState<'active' | 'archived'>('active');
+  const now = useMemo(() => new Date(), []);
+  const progress = useMemo(
+    () =>
+      snap.budgets
+        .filter((b) => (tab === 'active' ? !b.archived : b.archived))
+        .map((b) => budgetProgress(b, snap.transactions, snap.accounts, now, settings.timeZone)),
+    [tab, snap.budgets, snap.transactions, snap.accounts, now, settings.timeZone],
+  );
+
+  return (
+    <>
+      {snap.budgets.some((b) => b.archived) || tab === 'archived' ? (
+        <Segmented label="Budget lists" value={tab} onChange={setTab} items={[{ value: 'active', label: 'Active' }, { value: 'archived', label: 'Archived' }]} />
+      ) : null}
+      {progress.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<PiggyBank className="size-8 text-muted" />}
+            title={tab === 'active' ? 'No budgets yet' : 'No archived budgets'}
+            action={tab === 'active' ? <Button variant="primary" onClick={onNew}>Create a budget</Button> : undefined}
+          >
+            {tab === 'active' && 'Set a monthly amount for everything, or for one category such as Food.'}
+          </EmptyState>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {progress.map((p) => <BudgetCard key={p.budget.id} p={p} onEdit={() => onEdit(p.budget)} />)}
+        </div>
+      )}
     </>
   );
 }
@@ -68,9 +102,11 @@ function BudgetCard({ p, onEdit }: { p: BudgetProgress; onEdit: () => void }) {
   const history = useMemo(() => budgetHistory(b, snap.transactions, snap.accounts, new Date(), settings.timeZone, 6), [b, snap.transactions, snap.accounts, settings.timeZone]);
   const m = (v: number) => fmt.money(v, b.currency);
   const tone = p.state === 'over' ? 'bad' : p.state === 'warning' ? 'warn' : 'blue';
+  const pace = budgetPace(p, fmt.today());
+  const aheadBy = p.spentMinor - pace.expectedMinor;
 
   return (
-    <div className="card animate-enter p-4">
+    <div className="card animate-enter min-w-0 p-4">
       <div className="flex items-start gap-3">
         <Swatch icon={cat?.icon ?? 'wallet'} color={cat?.color ?? '#3339a9'} />
         <div className="min-w-0 flex-1">
@@ -82,13 +118,30 @@ function BudgetCard({ p, onEdit }: { p: BudgetProgress; onEdit: () => void }) {
         <Badge tone={p.state === 'over' ? 'bad' : p.state === 'warning' ? 'warn' : 'ok'}>{STATE_COPY[p.state]}</Badge>
       </div>
       <div className="mt-4">
-        <div className="mb-1 flex items-baseline justify-between text-sm">
-          <span className="tnum font-semibold">{m(p.spentMinor)}</span>
-          <span className="text-muted">of <span className="tnum">{m(b.amountMinor)}</span></span>
-        </div>
-        <Progress value={Math.min(100, Math.max(0, p.percent))} tone={tone} label={`${b.name}: ${p.percent}% used`} />
-        <p className={cx('mt-1.5 text-xs', p.remainingMinor < 0 ? 'text-bad' : 'text-muted')}>
-          {p.remainingMinor >= 0 ? `${m(p.remainingMinor)} remaining` : `${m(-p.remainingMinor)} beyond the plan`} · {p.percent}% used · alert at {b.warnAtPercent}%
+        <p className="mb-2 flex flex-wrap items-baseline gap-x-2">
+          <span className={cx('tnum text-2xl font-semibold', p.remainingMinor < 0 && 'text-bad')}>{m(Math.abs(p.remainingMinor))}</span>
+          <span className="text-sm text-muted">{p.remainingMinor >= 0 ? 'remaining' : 'beyond the plan'}</span>
+        </p>
+        <Meter value={p.percent} tone={tone} marker={pace.phase === 'active' ? pace.elapsedPercent : undefined} label={`${b.name}: ${p.percent}% used`} />
+        <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted">
+          <span><span className="tnum">{m(p.spentMinor)}</span> of <span className="tnum">{m(b.amountMinor)}</span> · {p.percent}% used</span>
+          <span>alert at {b.warnAtPercent}%</span>
+        </p>
+        <p className="mt-2 text-xs">
+          {pace.phase === 'upcoming' ? (
+            <span className="text-muted">Starts {fmt.dayKey(p.period.fromKey)}</span>
+          ) : pace.phase === 'ended' ? (
+            <span className="text-muted">Ended {fmt.dayKey(p.period.toKey)}</span>
+          ) : p.remainingMinor < 0 ? (
+            <span className="text-muted">{pace.daysLeft} {pace.daysLeft === 1 ? 'day' : 'days'} left in this period</span>
+          ) : (
+            <>
+              <span className={cx('font-medium', aheadBy > 0 ? 'text-warn' : 'text-ok')}>
+                {aheadBy > 0 ? `${m(aheadBy)} ahead of pace` : 'On pace'}
+              </span>
+              <span className="text-muted"> · {m(pace.dailyMinor)} a day for {pace.daysLeft} {pace.daysLeft === 1 ? 'day' : 'days'}</span>
+            </>
+          )}
         </p>
       </div>
       {history.length > 0 && (
@@ -97,9 +150,9 @@ function BudgetCard({ p, onEdit }: { p: BudgetProgress; onEdit: () => void }) {
           <ul className="flex items-end gap-1.5" aria-label="Previous six months">
             {history.map((h) => (
               <li key={h.period.fromKey} className="flex flex-1 flex-col items-center gap-1" title={`${fmt.dayKey(h.period.fromKey)}: ${m(h.spentMinor)} (${h.percent}%)`}>
-                <div className="flex h-12 w-full items-end rounded-[2px] bg-surface-2">
+                <div className="flex h-12 w-full items-end rounded bg-surface-2">
                   <div
-                    className={cx('w-full rounded-[2px]', h.state === 'over' ? 'bg-bad' : h.state === 'warning' ? 'bg-warn' : 'bg-blue')}
+                    className={cx('w-full rounded', h.state === 'over' ? 'bg-bad' : h.state === 'warning' ? 'bg-warn' : 'bg-blue')}
                     style={{ height: `${Math.min(100, Math.max(2, h.percent))}%` }}
                   />
                 </div>
@@ -113,7 +166,12 @@ function BudgetCard({ p, onEdit }: { p: BudgetProgress; onEdit: () => void }) {
         <IconButton label="Edit budget" onClick={onEdit}><Pencil className="size-4" /></IconButton>
         <IconButton
           label={b.archived ? 'Restore budget' : 'Archive budget'}
-          onClick={() => void service.setBudgetArchived(b, !b.archived).then(() => toast.success(b.archived ? 'Budget restored' : 'Budget archived'))}
+          onClick={() =>
+            void service
+              .setBudgetArchived(b, !b.archived)
+              .then(() => toast.success(b.archived ? 'Budget restored' : 'Budget archived'))
+              .catch((e: unknown) => toast.error(e instanceof Error ? e.message : 'Could not update'))
+          }
         >
           {b.archived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
         </IconButton>
