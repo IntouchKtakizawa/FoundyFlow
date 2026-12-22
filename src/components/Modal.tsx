@@ -57,7 +57,7 @@ export function Modal({
       {open && (
         <div className={cx('flex flex-col', sheet ? 'max-h-[calc(100dvh-1.5rem)] max-sm:max-h-[90dvh]' : 'max-h-[calc(100dvh-1.5rem)]')}>
           {sheet && <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-rule sm:hidden" />}
-          <header className="flex items-start justify-between gap-3 border-b border-rule px-5 py-3.5">
+          <header className={cx('flex justify-between gap-3 border-b border-rule px-5 py-3.5', description ? 'items-start' : 'items-center')}>
             <div>
               <h2 id={titleId} className="text-lg font-semibold leading-7">
                 {title}

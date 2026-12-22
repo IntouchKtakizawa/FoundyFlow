@@ -50,9 +50,9 @@ export function IconButton({
 
 export function Card({ title, actions, children, className, bodyClassName, id }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string; id?: string }) {
   return (
-    <section className={cx('card', className)} aria-labelledby={title && id ? `${id}-title` : undefined}>
+    <section className={cx('card min-w-0', className)} aria-labelledby={title && id ? `${id}-title` : undefined}>
       {(title || actions) && (
-        <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3 sm:px-5">
+        <header className="flex min-h-12 items-center justify-between gap-3 border-b border-rule px-4 py-2.5">
           {title && (
             <h2 id={id ? `${id}-title` : undefined} className="text-[0.9375rem] font-semibold">
               {title}
@@ -61,7 +61,8 @@ export function Card({ title, actions, children, className, bodyClassName, id }:
           {actions && <div className="flex items-center gap-1.5">{actions}</div>}
         </header>
       )}
-      <div className={cx('p-4 sm:px-5', bodyClassName)}>{children}</div>
+      {/* A caller's own `p-*` replaces the default padding (both utilities together would keep p-4). */}
+      <div className={cx(!/(^|\s)p-\d/.test(bodyClassName ?? '') && 'p-4', bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -173,9 +174,9 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'ok' | 'bad' | 'neutral' }) {
   return (
-    <div className="card flex min-w-0 flex-col gap-1.5 p-4 sm:p-5">
+    <div className="card @container flex min-w-0 flex-col gap-1.5 p-4 sm:p-5">
       <p className="label">{label}</p>
-      <p className={cx('tnum truncate text-[1.375rem] font-semibold tracking-tight sm:text-[1.75rem] sm:leading-9', tone === 'ok' && 'text-ok', tone === 'bad' && 'text-bad')}>{value}</p>
+      <p className={cx('tnum truncate text-[clamp(1rem,12cqi,1.75rem)] font-semibold leading-9 tracking-tight', tone === 'ok' && 'text-ok', tone === 'bad' && 'text-bad')}>{value}</p>
       {sub && <div className="text-xs text-muted">{sub}</div>}
     </div>
   );

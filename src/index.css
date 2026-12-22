@@ -168,6 +168,10 @@
     outline: none;
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--orange) 30%, transparent);
   }
+  .field::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
   .field:disabled {
     background: var(--surface-2);
     cursor: not-allowed;

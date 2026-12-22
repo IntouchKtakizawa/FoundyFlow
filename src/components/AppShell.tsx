@@ -390,7 +390,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [help, setHelp] = useState(false);
   const { pathname } = useLocation();
   const editor = useEditor();
-  const { mode, user } = useStoreContext();
+  const { mode } = useStoreContext();
   // Tablets get the icon rail without overwriting the saved desktop preference.
   const tablet = useMediaQuery('(min-width: 48rem) and (max-width: 63.99rem)');
   useShortcuts(() => setHelp(true));
@@ -429,11 +429,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Button variant="primary" className="hidden md:inline-flex" icon={<Plus className="size-4" aria-hidden />} onClick={() => editor.open()} aria-keyshortcuts="n" title="New transaction (N)">
               Add
             </Button>
-            {user && (
-              <span className="md:hidden">
-                <Avatar />
-              </span>
-            )}
           </div>
         </header>
         <main id="main" className="print-area mx-auto w-full max-w-7xl flex-1 px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 sm:px-5 md:pb-10 lg:px-8 lg:pt-7">
