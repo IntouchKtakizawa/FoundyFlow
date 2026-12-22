@@ -75,7 +75,7 @@ export function Icon({ name, className = 'size-4' }: { name?: string; className?
 export function Swatch({ icon, color, size = 'md' }: { icon?: string; color?: string; size?: 'sm' | 'md' }) {
   const box = size === 'sm' ? 'size-6' : 'size-8';
   return (
-    <span className={`${box} inline-flex shrink-0 items-center justify-center rounded-[3px] text-white`} style={{ background: color ?? '#5c585b' }} aria-hidden>
+    <span className={`${box} inline-flex shrink-0 items-center justify-center rounded-full text-white`} style={{ background: color ?? '#5c585b' }} aria-hidden>
       <Icon name={icon} className={size === 'sm' ? 'size-3.5' : 'size-4'} />
     </span>
   );

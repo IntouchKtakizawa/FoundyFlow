@@ -1,27 +1,28 @@
 /**
- * Drill from a chart into Transactions. The list reads `category` and `account`
- * from the URL and takes its dates from the shared range, so a month drill sets
- * that range first.
+ * Drill from a chart into Transactions. Everything travels in the URL, so the
+ * list matches the figure clicked without changing the shared date range.
  */
 import { useNavigate } from 'react-router';
-import { useRange } from '../../app/AppContexts';
 import { UNCATEGORISED } from '../../domain/analytics';
+
+/** What analytics counts: spending is expenses net of refunds; transfers and adjustments never count. */
+const SPENDING = 'expense,refund';
+const FLOWS = 'income,expense,refund';
 
 export function useDrill() {
   const navigate = useNavigate();
-  const { setPreset, setCustom } = useRange();
   const go = (query: Record<string, string | undefined>) => {
     const params = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => !!e[1]));
-    void navigate(`/transactions${params.size ? `?${params}` : ''}`);
+    void navigate(`/transactions?${params}`);
   };
+  const categoryParam = (key?: string) => (key === UNCATEGORISED ? '__none__' : key);
   return {
-    month(row: { from: string; to: string }, account?: string, category?: string) {
-      setCustom({ from: row.from, to: row.to });
-      setPreset('custom');
-      go({ account, category: category === UNCATEGORISED ? '__none__' : category });
+    /** A month bar counts income as well as spending, also within one category. */
+    month(row: { from: string; to: string }, account: string | undefined, category: string | undefined, currency: string) {
+      go({ from: row.from, to: row.to, type: FLOWS, account, category: categoryParam(category), currency });
     },
-    category(key: string, account?: string) {
-      go({ category: key === UNCATEGORISED ? '__none__' : key, account });
+    category(key: string, account: string | undefined, currency: string) {
+      go({ category: categoryParam(key), type: SPENDING, account, currency });
     },
   };
 }

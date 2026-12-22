@@ -53,19 +53,22 @@ export function Session({ children }: { children: ReactNode }) {
       return () => void store?.dispose();
     }
     setState({ kind: 'loading', message: 'Checking your sign-in…' });
+    let latest = 0;
     const unsub = watchAuth(
       async (user) => {
-        if (store) {
-          await store.dispose();
-          store = null;
-        }
+        // Auth can fire again while this callback is still loading; only the newest one may open a store.
+        const turn = ++latest;
+        const previous = store;
+        store = null;
+        await previous?.dispose();
+        if (turn !== latest) return;
         if (!user) {
           if (!cancelled) setState({ kind: 'signedOut', error: null });
           return;
         }
         try {
           const [{ db }, { CloudStore }] = await Promise.all([getFirebase(), import('../db/firestore')]);
-          if (cancelled) return;
+          if (cancelled || turn !== latest) return;
           store = new CloudStore(db, user.uid);
           setState({
             kind: 'ready',

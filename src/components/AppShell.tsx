@@ -329,6 +329,11 @@ function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () => void }
     ['N', 'New transaction'],
     ['/', 'Search transactions'],
     ['?', 'Show this help'],
+    ['E', 'Edit the focused transaction'],
+    ['D', 'Duplicate the focused transaction'],
+    ['↑ ↓', 'Move between transactions'],
+    ['Ctrl/⌘ Enter', 'Save in the editor'],
+    ['Ctrl/⌘ Shift Enter', 'Save and add another'],
     ['Esc', 'Close dialogs'],
     ...NAV.map((n) => [`G then ${n.key.toUpperCase()}`, `Go to ${n.label}`] as [string, string]),
   ];

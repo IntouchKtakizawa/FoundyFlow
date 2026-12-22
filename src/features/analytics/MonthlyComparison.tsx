@@ -29,7 +29,7 @@ export function MonthlyComparison({ currency, accountId, categoryId, className }
     [snap.transactions, snap.accounts, currency, months, today, settings.timeZone, accountId, categoryId],
   );
   const money = (v: number) => fmt.money(v, currency);
-  const open = (i: number) => rows[i] && drill.month(rows[i], accountId, categoryId);
+  const open = (i: number) => rows[i] && drill.month(rows[i], accountId, categoryId, currency);
 
   const figure = (label: string, value: string, change: Comparison, lowerIsBetter?: boolean) => {
     const good = lowerIsBetter ? change.changeMinor < 0 : change.changeMinor > 0;

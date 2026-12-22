@@ -64,7 +64,7 @@ test.describe('insights', () => {
     await expect(rows).toHaveCount(12);
     await rows.nth(1).click();
     await expect(page.getByRole('heading', { name: 'Transactions', level: 1 })).toBeVisible();
-    await expect(page.getByText(/in custom range/)).toBeVisible();
+    await expect(page.getByText(/in the selected dates/)).toBeVisible();
 
     await page.goto('./#/analytics');
     await page.locator('#an-bycat-title').scrollIntoViewIfNeeded();

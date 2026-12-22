@@ -104,7 +104,7 @@ export default function AnalyticsPage() {
     if (!p) return;
     const from = `${p.key}-01`;
     const last = addDays(addMonths(from, 1, 1), -1);
-    drill.month({ from: range.fromKey && range.fromKey > from ? range.fromKey : from, to: range.toKey < last ? range.toKey : last }, accountId, categoryId);
+    drill.month({ from: range.fromKey && range.fromKey > from ? range.fromKey : from, to: range.toKey < last ? range.toKey : last }, accountId, categoryId, currency);
   };
 
   return (
@@ -173,7 +173,7 @@ export default function AnalyticsPage() {
               {a.cats.length ? (
                 <HBarList
                   money={money}
-                  onSelect={(key) => drill.category(key, accountId)}
+                  onSelect={(key) => drill.category(key, accountId, currency)}
                   data={a.cats.map((c) => {
                     const prev = a.prevCats.get(c.key);
                     return { key: c.key, label: c.label, value: c.valueMinor, sub: prev !== undefined && previous ? `Previous period ${money(prev)}` : `${c.count} transaction${c.count === 1 ? '' : 's'}` };

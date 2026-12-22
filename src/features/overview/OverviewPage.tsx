@@ -182,7 +182,7 @@ export default function OverviewPage() {
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={`Spending by category · ${rangeLabel}`} id="ov-cats">
-          {data.categories.some((c) => c.value > 0) ? <Donut data={data.categories} money={money} label="Share of spending by category" onSelect={drill.category} /> : <EmptyState title="No spending in this period" />}
+          {data.categories.some((c) => c.value > 0) ? <Donut data={data.categories} money={money} label="Share of spending by category" onSelect={(key) => drill.category(key, undefined, cur)} /> : <EmptyState title="No spending in this period" />}
         </Card>
         <Card title={`Income vs spending · ${rangeLabel}`} id="ov-bars">
           {data.summary.count ? <IncomeExpenseBars data={data.bars} money={money} compact={compact} label="Income and spending by period" /> : <EmptyState title="No income or spending in this period" />}
