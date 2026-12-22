@@ -22,7 +22,7 @@ test('theme picker and section tabs work from the keyboard and persist', async (
   await page.goto('./#/settings');
   await expect(page.locator('#s-cur')).toHaveValue('THB');
   await expect(page.getByRole('group', { name: 'Formatting preview' })).toContainText('123,456.78');
-  await page.getByRole('radio', { name: /Dark/ }).check({ force: true });
+  await page.locator('label', { has: page.getByRole('radio', { name: /Dark/ }) }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.reload();
   await expect(page.getByRole('radio', { name: /Dark/ })).toBeChecked();

@@ -28,13 +28,13 @@ export function CategoriesPanel() {
         <span className="flex-1" />
         <p className="text-xs text-muted">Edit a category to change its colour and icon. Archiving hides it from pickers; past transactions keep it.</p>
       </div>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {(['expense', 'income'] as const).map((kind) => (
           <Card
             key={kind}
             title={kind === 'expense' ? 'Expense categories' : 'Income categories'}
             id={`cats-${kind}`}
-            bodyClassName="p-0"
+            bodyClassName="!p-0"
             actions={<Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => setEditing({ kind })}>Add</Button>}
           >
             <ul className="divide-y divide-rule">
@@ -170,8 +170,8 @@ export function RulesPanel() {
       <InfoNote>
         Rules suggest a category from the merchant name using simple text matching. They are not AI and never change transactions you already saved. The highest priority match wins; ties go to exact, then starts-with, then the longest pattern.
       </InfoNote>
-      <div className="my-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <Card title="Merchant rules" id="rules-list" bodyClassName="p-0" actions={<Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => setEditing('new')}>Add rule</Button>}>
+      <div className="my-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <Card title="Merchant rules" id="rules-list" bodyClassName="!p-0" actions={<Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => setEditing('new')}>Add rule</Button>}>
           {rules.length === 0 ? (
             <EmptyState title="No rules" />
           ) : (

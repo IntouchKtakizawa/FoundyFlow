@@ -54,13 +54,13 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" />
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start">
+      <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start">
         <div
           ref={listRef}
           role="tablist"
           aria-label="Settings sections"
           onKeyDown={onKeyDown}
-          className="relative -mx-4 flex min-w-0 gap-1 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:sticky lg:top-4 lg:flex-col lg:overflow-visible"
+          className="relative -mx-3 flex min-w-0 gap-1 overflow-x-auto px-3 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:sticky lg:top-4 lg:flex-col lg:overflow-visible"
         >
           {TABS.map(({ value, label, icon: TabIcon }) => (
             <button
@@ -140,7 +140,7 @@ function General() {
   ];
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <Card title="Appearance" id="set-appearance">
         <fieldset>
           <legend className="sr-only">Theme</legend>
@@ -149,7 +149,7 @@ function General() {
               <label
                 key={value}
                 className={cx(
-                  'flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[var(--radius-brand)] border-2 px-2 py-3 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-orange-text',
+                  'relative flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[var(--radius-brand)] border-2 px-2 py-3 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-orange-text',
                   settings.theme === value ? 'border-orange bg-wash' : 'border-rule hover:border-rule-strong',
                 )}
               >
@@ -222,7 +222,7 @@ function PrivacySync() {
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card title="Where your data lives" id="priv-where">
         <ul className="space-y-2 text-sm">
           {mode === 'cloud' && (
@@ -285,7 +285,7 @@ function PrivacySync() {
 
 function About() {
   return (
-    <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
       <Card>
         <div className="flex items-center gap-3">
           <LogoMark className="size-10" />

@@ -13,7 +13,7 @@ import { suggestCategory } from '../../domain/categorize';
 
 export function DataPanel() {
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <BackupCard />
       <RestoreCard />
       <CsvCard />
@@ -259,7 +259,7 @@ function CsvCard() {
   const skippedPossible = preview ? preview.possible - included.size : 0;
 
   return (
-    <Card title="CSV import and export" id="data-csv" className="lg:col-span-2">
+    <Card title="CSV import and export" id="data-csv" className="min-w-0 lg:col-span-2">
       <div className="flex flex-wrap gap-2">
         <Button
           icon={<Download className="size-4" />}

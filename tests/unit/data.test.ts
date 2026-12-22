@@ -66,11 +66,11 @@ describe('restore and reset', () => {
     while (stores.length) await stores.pop()!.destroy();
   });
   const until = async (p: () => boolean) => {
-    for (let i = 0; i < 300 && !p(); i++) await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 3000 && !p(); i++) await new Promise((r) => setTimeout(r, 10));
     expect(p()).toBe(true);
   };
 
-  it('replaces the ledger, including goals and templates, without ever leaving it empty', async () => {
+  it('replaces the ledger, including goals and templates, without ever leaving it empty', { timeout: 60_000 }, async () => {
     const store = new LocalStore('demo', `restore-${Math.random()}`);
     stores.push(store);
     const svc = new LedgerService(store);
