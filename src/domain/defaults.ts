@@ -77,7 +77,7 @@ export function defaultSettings(now: string): Settings {
   };
 }
 
-/** Optional Thai bank presets. FoundyLedger never asks for account numbers or credentials. */
+/** Optional Thai bank presets. FoundyFlow never asks for account numbers or credentials. */
 export const THAI_BANK_PRESETS = [
   { key: 'scb', name: 'SCB', fullName: 'Siam Commercial Bank', color: '#4e2a84' },
   { key: 'kbank', name: 'KBank', fullName: 'Kasikornbank', color: '#138f2d' },

@@ -1,5 +1,5 @@
 /**
- * Canonical data contract for FoundyLedger.
+ * Canonical data contract for FoundyFlow (formerly FoundyLedger).
  *
  * Every entity is validated with these schemas before it is written to either
  * backend (Dexie in local/demo mode, Firestore in cloud mode) and when it is
@@ -8,7 +8,7 @@
  */
 import { z } from 'zod';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const id = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/, 'Invalid identifier');
 const isoInstant = z.string().datetime({ offset: true });
@@ -170,6 +170,36 @@ export const recurringSchema = z
   });
 export type Recurring = z.infer<typeof recurringSchema>;
 
+// ------------------------------------------------------------ Savings goals
+/** Progress is recorded by hand. A goal never creates transactions or changes balances. */
+export const goalSchema = z.object({
+  ...base,
+  name: shortText(80).min(1, 'Name is required'),
+  currency: currencyCode,
+  targetMinor: positiveMinor,
+  savedMinor: minorAmount.min(0),
+  targetDate: isoDate.optional(),
+  notes: shortText(1000).optional(),
+  archived: z.boolean().default(false),
+});
+export type Goal = z.infer<typeof goalSchema>;
+
+// --------------------------------------------------- Transaction templates
+export const TEMPLATE_TYPES = ['expense', 'income', 'transfer'] as const;
+export const templateSchema = z.object({
+  ...base,
+  name: shortText(80).min(1, 'Name is required'),
+  type: z.enum(TEMPLATE_TYPES),
+  /** Left out when the amount changes each time. */
+  amountMinor: positiveMinor.optional(),
+  accountId: id,
+  toAccountId: id.optional(),
+  categoryId: id.optional(),
+  merchant: shortText(120).optional(),
+  notes: shortText(2000).optional(),
+});
+export type Template = z.infer<typeof templateSchema>;
+
 // ---------------------------------------------------------- Reconciliation
 export const reconciliationBreakdownSchema = z.object({
   openingBalanceMinor: minorAmount,
@@ -261,6 +291,8 @@ export const COLLECTIONS = {
   rules: merchantRuleSchema,
   budgets: budgetSchema,
   recurring: recurringSchema,
+  goals: goalSchema,
+  templates: templateSchema,
   reconciliations: reconciliationSchema,
   findingStates: findingStateSchema,
   auditLog: auditLogSchema,

@@ -1,4 +1,5 @@
 /** Shared transaction presentation helpers. */
+import type { ReactNode } from 'react';
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import type { Account, Category, Transaction } from '../../types/schemas';
 import { useFormat } from '../../hooks/useFormat';
@@ -20,7 +21,7 @@ export function TypeIcon({ type }: { type: Transaction['type'] }) {
   } as const;
   const { I, c } = map[type];
   return (
-    <span className={cx('flex size-8 shrink-0 items-center justify-center rounded-[3px]', c)} aria-hidden>
+    <span className={cx('flex size-8 shrink-0 items-center justify-center rounded-full', c)} aria-hidden>
       <I className="size-4" />
     </span>
   );
@@ -56,31 +57,42 @@ export function TxListItem({
   categories,
   onClick,
   perspective,
+  hideDate,
+  leading,
+  trailing,
 }: {
   tx: Transaction;
   accounts: Map<string, Account>;
   categories: Map<string, Category>;
   onClick?: () => void;
   perspective?: string;
+  /** Show the time instead of the date, for lists already grouped by day. */
+  hideDate?: boolean;
+  leading?: ReactNode;
+  trailing?: ReactNode;
 }) {
   const fmt = useFormat();
   const account = accounts.get(perspective && tx.toAccountId === perspective ? perspective : tx.accountId);
   const cat = tx.categoryId ? categories.get(tx.categoryId) : undefined;
   const meta = [
-    fmt.date(tx.occurredAt),
+    hideDate ? fmt.time(tx.occurredAt) : fmt.date(tx.occurredAt),
     tx.type === 'transfer' ? 'Transfer' : tx.type === 'adjustment' ? 'Adjustment' : (cat?.name ?? (tx.type === 'refund' ? 'Refund' : 'Uncategorised')),
     tx.type !== 'transfer' ? accounts.get(tx.accountId)?.name : undefined,
   ].filter(Boolean);
   return (
-    <li>
-      <button type="button" onClick={onClick} className="flex w-full items-center gap-3 rounded-[3px] px-2 py-2 text-left hover:bg-surface-2">
+    <li className="flex items-center gap-1">
+      {leading}
+      <button type="button" onClick={onClick} className="flex min-w-0 flex-1 items-center gap-3 rounded-[10px] px-2 py-2.5 text-left hover:bg-surface-2">
         <TypeIcon type={tx.type} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{txTitle(tx, accounts)}</span>
           <span className="block truncate text-xs text-muted">{meta.join(' · ')}</span>
         </span>
-        <TxAmount tx={tx} account={account} perspective={perspective} />
+        <span className="shrink-0 text-sm">
+          <TxAmount tx={tx} account={account} perspective={perspective} />
+        </span>
       </button>
+      {trailing}
     </li>
   );
 }

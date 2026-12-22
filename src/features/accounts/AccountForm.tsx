@@ -95,7 +95,7 @@ export function AccountForm({
           <p className="mb-1.5 text-xs font-medium">Thai bank presets (optional)</p>
           <div className="flex flex-wrap gap-1.5">
             {THAI_BANK_PRESETS.map((b) => (
-              <button key={b.key} type="button" className={cx('chip cursor-pointer hover:bg-surface-2', institution === b.name && 'border-blue text-blue')} onClick={() => applyPreset(b.key)} title={b.fullName}>
+              <button key={b.key} type="button" className={cx('chip cursor-pointer hover:bg-surface-2', institution === b.name && 'border-orange bg-wash')} onClick={() => applyPreset(b.key)} title={b.fullName}>
                 <span className="size-2 rounded-full" style={{ background: b.color }} aria-hidden />
                 {b.name}
               </button>
@@ -149,14 +149,14 @@ export function AccountForm({
             <p className="mb-1.5 text-xs font-medium">Icon and colour</p>
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Icon">
               {ICON_NAMES.slice(0, 12).map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={icon === n} aria-label={n} onClick={() => setIcon(n)} className={cx('flex size-8 items-center justify-center rounded-[3px] border', icon === n ? 'border-blue bg-wash' : 'border-rule')}>
+                <button key={n} type="button" role="radio" aria-checked={icon === n} aria-label={n} onClick={() => setIcon(n)} className={cx('flex size-8 items-center justify-center rounded-lg border', icon === n ? 'border-orange bg-wash' : 'border-rule')}>
                   <Icon name={n} />
                 </button>
               ))}
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Colour">
               {COLORS.map((c) => (
-                <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={`Colour ${c}`} onClick={() => setColor(c)} className={cx('size-7 rounded-[3px] border-2', color === c ? 'border-ink' : 'border-transparent')} style={{ background: c }} />
+                <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={`Colour ${c}`} onClick={() => setColor(c)} className={cx('size-7 rounded-lg border-2', color === c ? 'border-ink' : 'border-transparent')} style={{ background: c }} />
               ))}
             </div>
           </div>

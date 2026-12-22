@@ -30,5 +30,5 @@ Nothing in this list is built yet. Each item names the extension point it would 
 
 ## Not planned
 
-- **Bank connections or screen scraping:** FoundyLedger will not ask for banking credentials.
+- **Bank connections or screen scraping:** FoundyFlow will not ask for banking credentials.
 - **Investment, trading or tax advice.**

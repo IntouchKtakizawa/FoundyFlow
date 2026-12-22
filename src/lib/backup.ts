@@ -57,7 +57,7 @@ export async function parseBackup(text: string, passphrase?: string): Promise<Pa
     }
   }
   const env = envelopeSchema.safeParse(raw);
-  if (!env.success) throw new BackupError('This is not a FoundyLedger backup file (or it was made by a newer version).');
+  if (!env.success) throw new BackupError('This is not a FoundyFlow backup file (or it was made by a newer version).');
   const out = {} as Record<CollectionName, unknown[]>;
   const counts = {} as Record<CollectionName, number>;
   for (const name of COLLECTION_NAMES) {

@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// FoundyLedger security rules.
+// FoundyFlow security rules.
 // - Deny everything by default; only users/{uid}/... is reachable, and only by that uid.
 // - Every write is validated server-side (types, integer money, enums, sizes).
 // - Updates must carry rev == stored rev + 1, so a stale offline edit from another
@@ -101,6 +101,23 @@ service cloud.firestore {
         && optBool('active') && optStr('notes', 1000);
     }
 
+    function validGoal(docId) {
+      return base(docId)
+        && d().keys().hasOnly(['id','createdAt','updatedAt','rev','name','currency','targetMinor','savedMinor','targetDate','notes','archived'])
+        && nonEmpty('name', 80) && currency('currency')
+        && positive(d().targetMinor) && money(d().savedMinor) && d().savedMinor >= 0
+        && optIsoDate('targetDate') && optStr('notes', 1000) && optBool('archived');
+    }
+
+    function validTemplate(docId) {
+      return base(docId)
+        && d().keys().hasOnly(['id','createdAt','updatedAt','rev','name','type','amountMinor','accountId','toAccountId','categoryId','merchant','notes'])
+        && nonEmpty('name', 80) && d().type in ['expense','income','transfer']
+        && (!has('amountMinor') || positive(d().amountMinor))
+        && nonEmpty('accountId', 128) && optStr('toAccountId', 128) && optStr('categoryId', 128)
+        && optStr('merchant', 120) && optStr('notes', 2000);
+    }
+
     function validReconciliation(docId) {
       return base(docId)
         && d().keys().hasOnly(['id','createdAt','updatedAt','rev','accountId','currency','asOf','actualMinor','breakdown','differenceMinor','status','note','resolvedAt'])
@@ -161,6 +178,14 @@ service cloud.firestore {
       match /recurring/{docId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validRecurring(docId);
+      }
+      match /goals/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validGoal(docId);
+      }
+      match /templates/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validTemplate(docId);
       }
       match /reconciliations/{docId} {
         allow read, delete: if isOwner(uid);

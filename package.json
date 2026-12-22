@@ -1,8 +1,8 @@
 {
-  "name": "foundyledger",
+  "name": "foundyflow",
   "private": true,
-  "version": "0.1.0",
-  "description": "FoundyLedger by DevFoundy: know where your money goes. Personal finance tracking, reconciliation and auditing.",
+  "version": "0.3.0",
+  "description": "FoundyFlow by DevFoundy: know where your money goes. Daily cash flow, personal finance tracking, reconciliation and auditing.",
   "type": "module",
   "license": "MIT",
   "engines": {

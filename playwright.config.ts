@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Headless only. E2E runs against the production build served by `vite preview`
 // in local mode (no Firebase config), so it never touches a real backend.
-const PORT = 4317;
+const PORT = Number(process.env.E2E_PORT ?? 4317);
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: false,
@@ -18,8 +18,8 @@ export default defineConfig({
     locale: 'en-US',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], headless: true } },
-    { name: 'mobile', use: { ...devices['Pixel 7'], headless: true } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], headless: true, channel: process.env.PW_CHANNEL } },
+    { name: 'mobile', use: { ...devices['Pixel 7'], headless: true, channel: process.env.PW_CHANNEL } },
   ],
   webServer: {
     command: `npx vite build --mode e2e && npx vite preview --port ${PORT} --strictPort`,

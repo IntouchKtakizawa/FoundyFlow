@@ -1,6 +1,6 @@
 # Notes for AI coding agents
 
-Read this before you change FoundyLedger.
+Read this before you change FoundyFlow.
 
 ## Ground rules
 

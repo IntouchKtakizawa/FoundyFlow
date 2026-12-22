@@ -92,6 +92,75 @@ describe('validation', () => {
   });
 });
 
+const goal = (over: Record<string, unknown> = {}) => ({
+  id: 'goal1', createdAt: T, updatedAt: T, rev: 1, name: 'Laptop', currency: 'THB', targetMinor: 45_000_00, savedMinor: 0, archived: false, ...over,
+});
+const template = (over: Record<string, unknown> = {}) => ({
+  id: 'tpl1', createdAt: T, updatedAt: T, rev: 1, name: 'BTS', type: 'expense', accountId: 'acc1', amountMinor: 47_00, ...over,
+});
+
+describe.each([
+  ['goals', 'goal1', goal],
+  ['templates', 'tpl1', template],
+] as const)('%s', (name, docId, make) => {
+  const path = `users/alice/${name}/${docId}`;
+
+  it('can be created, read, listed, updated and deleted by the owner', async () => {
+    const ref = alice().doc(path);
+    await assertSucceeds(ref.set(make()));
+    await assertSucceeds(ref.get());
+    await assertSucceeds(alice().collection(`users/alice/${name}`).get());
+    await assertSucceeds(ref.set(make({ name: 'Renamed', rev: 2 })));
+    await assertSucceeds(ref.delete());
+  });
+
+  it('is closed to other users and anonymous visitors', async () => {
+    await assertSucceeds(alice().doc(path).set(make()));
+    for (const db of [bob(), anon()]) {
+      await assertFails(db.doc(path).get());
+      await assertFails(db.collection(`users/alice/${name}`).get());
+      await assertFails(db.doc(path).set(make({ rev: 2 })));
+      await assertFails(db.doc(path).delete());
+    }
+  });
+
+  it('rejects stale or skipped revisions', async () => {
+    const ref = alice().doc(path);
+    await assertSucceeds(ref.set(make()));
+    await assertSucceeds(ref.set(make({ name: 'Two', rev: 2 })));
+    await assertFails(ref.set(make({ name: 'Stale', rev: 2 })));
+    await assertFails(ref.set(make({ name: 'Older', rev: 1 })));
+    await assertFails(ref.set(make({ name: 'Skipped', rev: 4 })));
+  });
+
+  it('rejects unknown fields, mismatched ids, blank names and missing timestamps', async () => {
+    const ref = alice().doc(path);
+    await assertFails(ref.set(make({ secret: 'x' })));
+    await assertFails(ref.set(make({ id: 'other' })));
+    await assertFails(ref.set(make({ name: '' })));
+    await assertFails(ref.set(make({ name: 'x'.repeat(81) })));
+    await assertFails(ref.set(make({ createdAt: 'yesterday' })));
+    await assertFails(ref.set(make({ rev: 0 })));
+  });
+});
+
+describe('goal and template values', () => {
+  it('rejects invalid goal money, currency and dates', async () => {
+    const ref = alice().doc('users/alice/goals/goal1');
+    for (const bad of [{ targetMinor: 0 }, { targetMinor: -1 }, { targetMinor: 10.5 }, { savedMinor: -1 }, { savedMinor: '5' }, { currency: 'baht' }, { targetDate: '31/12/2026' }])
+      await assertFails(ref.set(goal(bad)));
+    await assertSucceeds(ref.set(goal({ targetDate: '2026-12-31', notes: 'ok' })));
+  });
+
+  it('rejects invalid template types and amounts, but allows an open amount', async () => {
+    const ref = alice().doc('users/alice/templates/tpl1');
+    for (const bad of [{ type: 'refund' }, { amountMinor: 0 }, { amountMinor: 1.5 }, { accountId: '' }])
+      await assertFails(ref.set(template(bad)));
+    const { amountMinor: _omitted, ...open } = template();
+    await assertSucceeds(ref.set(open));
+  });
+});
+
 describe('concurrent edit protection', () => {
   it('requires rev to increase by exactly one', async () => {
     const ref = alice().doc('users/alice/transactions/tx1');

@@ -15,10 +15,12 @@ import type {
   CollectionName,
   EntityOf,
   FindingState,
+  Goal,
   MerchantRule,
   Reconciliation,
   Recurring,
   Settings,
+  Template,
   Transaction,
 } from '../types/schemas';
 
@@ -32,6 +34,8 @@ export interface LedgerSnapshot {
   rules: MerchantRule[];
   budgets: Budget[];
   recurring: Recurring[];
+  goals: Goal[];
+  templates: Template[];
   reconciliations: Reconciliation[];
   findingStates: FindingState[];
   /** Most recent entries only (bounded). Use DataStore.exportAll() for the full log. */
@@ -80,8 +84,16 @@ export interface DataStore {
    * blocks on network round trips.
    */
   commit(ops: WriteOp[]): Promise<void>;
-  /** Read every record, including the full audit log (used for backups and reports). */
-  exportAll(): Promise<FullExport>;
+  /**
+   * Read every record, including the full audit log (used for backups and reports).
+   * With `fromServer`, fail instead of answering from the offline cache.
+   */
+  exportAll(fromServer?: boolean): Promise<FullExport>;
+  /**
+   * Write `puts`, then remove `deletes` (used by restore). Unlike `commit`, this resolves only once
+   * the data is durably stored, and nothing is removed unless every put was accepted.
+   */
+  replace(puts: WriteOp[], deletes: WriteOp[]): Promise<void>;
   /** Delete every record owned by this store. */
   clearAll(): Promise<void>;
   dismissConflict(id: string): void;
@@ -96,6 +108,8 @@ export const EMPTY_SNAPSHOT: LedgerSnapshot = {
   rules: [],
   budgets: [],
   recurring: [],
+  goals: [],
+  templates: [],
   reconciliations: [],
   findingStates: [],
   auditLog: [],

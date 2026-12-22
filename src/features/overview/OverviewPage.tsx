@@ -4,16 +4,20 @@ import { ArrowRight, CalendarClock, Landmark, Plus, ShieldCheck } from 'lucide-r
 import { useAudit, useEditor, useRange } from '../../app/AppContexts';
 import { useDerived, useLedger, useSettings } from '../../app/StoreContext';
 import { useFormat } from '../../hooks/useFormat';
-import { Badge, Button, Card, EmptyState, PageHeader, Progress, Stat } from '../../components/ui';
-import { BalanceLine, CashFlowArea, Donut, IncomeExpenseBars } from '../../components/charts';
+import { Badge, Button, Card, EmptyState, PageHeader, Progress } from '../../components/ui';
+import { BalanceLine, Donut, IncomeExpenseBars } from '../../components/charts';
 import { Swatch } from '../../components/Icon';
 import { TxListItem } from '../transactions/TxBits';
 import { accountBalance, balanceHistory, totalsByCurrency } from '../../domain/ledger';
 import { autoGranularity, cashFlowSeries, compare, flowTransactions, rangeDays, spendingByCategory, summariseFlows } from '../../domain/analytics';
 import { budgetProgress } from '../../domain/budgets';
 import { upcomingOccurrences } from '../../domain/recurring';
-import { RANGE_LABELS, addDays, addMonths, dayKey, eachDay, formatMonthKey, parseDayKey, resolveRange, startOfDayKey } from '../../lib/dates';
+import { RANGE_LABELS, addDays, addMonths, dayKey, eachDay, formatMonthKey, startOfDayKey } from '../../lib/dates';
 import { ACCOUNT_TYPE_LABELS } from '../../domain/defaults';
+import { MonthlyComparison } from '../analytics/MonthlyComparison';
+import { useDrill } from '../analytics/useDrill';
+import { OverviewCalendar } from './OverviewCalendar';
+import { Hero } from './Hero';
 
 export default function OverviewPage() {
   const snap = useLedger();
@@ -23,6 +27,7 @@ export default function OverviewPage() {
   const { outstanding } = useAudit();
   const editor = useEditor();
   const navigate = useNavigate();
+  const drill = useDrill();
   const fmt = useFormat();
   const cur = settings.currency;
   const tz = settings.timeZone;
@@ -52,18 +57,12 @@ export default function OverviewPage() {
       income: p.incomeMinor,
       spending: p.spendingMinor,
     }));
-    const { year, month } = parseDayKey(today);
-    const trendRange = resolveRange('custom', now, tz, { from: addMonths(`${year}-${String(month).padStart(2, '0')}-01`, -11, 1), to: today });
-    const trend = cashFlowSeries(flowTransactions(snap.transactions, snap.accounts, { currency: cur, range: trendRange }), trendRange, 'month', tz).map((p) => ({
-      label: formatMonthKey(p.key),
-      net: p.netMinor,
-    }));
-    const categories = spendingByCategory(flows, snap.transactions, snap.categories).map((b) => ({ label: b.label, value: b.valueMinor }));
+    const categories = spendingByCategory(flows, snap.transactions, snap.categories).map((b) => ({ key: b.key, label: b.label, value: b.valueMinor }));
     const monthlyBudgets = snap.budgets.filter((b) => !b.archived && b.currency === cur && b.period === 'monthly');
     const overall = monthlyBudgets.filter((b) => !b.categoryId);
     const budgetRows = (overall.length ? overall : monthlyBudgets).map((b) => budgetProgress(b, snap.transactions, snap.accounts, now, tz));
     const upcoming = upcomingOccurrences(snap.recurring, snap.transactions, today, tz, 14, 30).slice(0, 6);
-    return { total, others, prevMonthTotal, summary, prevSummary, history, bars, trend, categories, budgetRows, upcoming, gran };
+    return { total, others, prevMonthTotal, summary, prevSummary, history, bars, categories, budgetRows, upcoming, gran };
   }, [snap, balances, cur, tz, range, previous, fmt]);
 
   if (!snap.accounts.length) {
@@ -99,39 +98,34 @@ export default function OverviewPage() {
   return (
     <>
       <PageHeader title="Overview" description={`${rangeLabel} · amounts in ${cur}`} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat
-          label="Total balance"
-          value={money(data.total)}
-          sub={
-            <span className={balanceChange.changeMinor >= 0 ? 'text-ok' : 'text-bad'}>
-              {fmt.money(balanceChange.changeMinor, cur, { sign: true })} since last month end
-            </span>
-          }
-        />
-        <Stat label={`Income · ${rangeLabel}`} value={money(data.summary.incomeMinor)} sub={delta(data.prevSummary && compare(data.summary.incomeMinor, data.prevSummary.incomeMinor))} />
-        <Stat
-          label={`Spending · ${rangeLabel}`}
-          value={money(data.summary.netSpendingMinor)}
-          sub={
-            <>
-              {data.summary.refundMinor > 0 && <span className="block">After {money(data.summary.refundMinor)} refunds</span>}
-              {delta(data.prevSummary && compare(data.summary.netSpendingMinor, data.prevSummary.netSpendingMinor), true)}
-            </>
-          }
-        />
-        <Stat label="Net cash flow" value={fmt.money(data.summary.netCashFlowMinor, cur, { sign: true })} tone={data.summary.netCashFlowMinor < 0 ? 'bad' : data.summary.netCashFlowMinor > 0 ? 'ok' : 'neutral'} sub="Income minus spending. Transfers and adjustments excluded." />
-      </div>
+      <Hero
+        balance={money(data.total)}
+        balanceSub={`${fmt.money(balanceChange.changeMinor, cur, { sign: true })} since last month end`}
+        onAdd={() => editor.open()}
+        rangeLabel={rangeLabel}
+        income={money(data.summary.incomeMinor)}
+        incomeSub={delta(data.prevSummary && compare(data.summary.incomeMinor, data.prevSummary.incomeMinor))}
+        spending={money(data.summary.netSpendingMinor)}
+        spendingSub={
+          <>
+            {data.summary.refundMinor > 0 && <span className="block">After {money(data.summary.refundMinor)} refunds</span>}
+            {delta(data.prevSummary && compare(data.summary.netSpendingMinor, data.prevSummary.netSpendingMinor), true)}
+          </>
+        }
+        net={fmt.money(data.summary.netCashFlowMinor, cur, { sign: true })}
+        netTone={data.summary.netCashFlowMinor < 0 ? 'bad' : data.summary.netCashFlowMinor > 0 ? 'ok' : undefined}
+      />
       {data.others.length > 0 && (
         <p className="mt-2 text-xs text-muted">
           Also held, not converted: {data.others.map(([c, v]) => fmt.money(v, c)).join(' · ')}
         </p>
       )}
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <Card title="Balance history" id="ov-balance" className="lg:col-span-2">
-          <BalanceLine data={data.history} money={money} compact={compact} label={`Combined ${cur} balance over time`} />
-        </Card>
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+        <div className="min-w-0 xl:col-span-2">
+          <OverviewCalendar />
+        </div>
+        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-1">
         <Card title="Accounts" id="ov-accounts" actions={<Link className="text-xs text-blue hover:underline" to="/accounts">Manage</Link>} bodyClassName="p-2">
           <ul>
             {snap.accounts
@@ -149,53 +143,6 @@ export default function OverviewPage() {
               ))}
           </ul>
         </Card>
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Card title={`Income vs spending · ${rangeLabel}`} id="ov-bars">
-          {data.summary.count ? <IncomeExpenseBars data={data.bars} money={money} compact={compact} label="Income and spending by period" /> : <EmptyState title="No income or spending in this period" />}
-        </Card>
-        <Card title={`Spending by category · ${rangeLabel}`} id="ov-cats">
-          {data.categories.length ? <Donut data={data.categories} money={money} label="Share of spending by category" /> : <EmptyState title="No spending in this period" />}
-        </Card>
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <Card title="Recent transactions" id="ov-recent" className="lg:col-span-2" actions={<Link className="text-xs text-blue hover:underline" to="/transactions">View all</Link>} bodyClassName="p-2">
-          {snap.transactions.length ? (
-            <ul>
-              {snap.transactions.slice(0, 8).map((t) => (
-                <TxListItem key={t.id} tx={t} accounts={accountsById} categories={categoriesById} onClick={() => editor.open({ transaction: t })} />
-              ))}
-            </ul>
-          ) : (
-            <EmptyState title="Nothing recorded yet" action={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => editor.open()}>Add a transaction</Button>}>
-              Record income and expenses as they happen. Press N any time.
-            </EmptyState>
-          )}
-        </Card>
-        <div className="space-y-4">
-          <Card title="Audit" id="ov-audit" actions={<Link className="text-xs text-blue hover:underline" to="/audit">Open</Link>}>
-            {outstanding.length === 0 ? (
-              <p className="flex items-center gap-2 text-sm text-ok">
-                <ShieldCheck className="size-4" aria-hidden /> No outstanding findings.
-              </p>
-            ) : (
-              <>
-                <p className="text-sm">
-                  <span className="tnum text-2xl font-semibold">{outstanding.length}</span> finding{outstanding.length === 1 ? '' : 's'} to review
-                </p>
-                <ul className="mt-2 space-y-1.5">
-                  {outstanding.slice(0, 3).map((f) => (
-                    <li key={f.id} className="flex items-start gap-2 text-sm">
-                      <Badge tone={f.severity === 'critical' ? 'bad' : f.severity === 'warning' ? 'warn' : 'blue'}>{f.severity}</Badge>
-                      <span className="min-w-0 flex-1 truncate">{f.title}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </Card>
           <Card title="Budgets this month" id="ov-budget" actions={<Link className="text-xs text-blue hover:underline" to="/budgets">Details</Link>}>
             {data.budgetRows.length ? (
               <>
@@ -231,12 +178,63 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      <Card title="Monthly cash flow · last 12 months" id="ov-trend" className="mt-4">
-        <CashFlowArea data={data.trend} money={money} compact={compact} label="Net cash flow per month for the last 12 months" />
-        <Link to="/analytics" className="mt-2 inline-flex items-center gap-1 text-sm text-blue hover:underline">
-          Explore analytics <ArrowRight className="size-3.5" aria-hidden />
-        </Link>
+      <MonthlyComparison currency={cur} className="mt-4" />
+
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card title={`Spending by category · ${rangeLabel}`} id="ov-cats">
+          {data.categories.some((c) => c.value > 0) ? <Donut data={data.categories} money={money} label="Share of spending by category" onSelect={(key) => drill.category(key, undefined, cur)} /> : <EmptyState title="No spending in this period" />}
+        </Card>
+        <Card title={`Income vs spending · ${rangeLabel}`} id="ov-bars">
+          {data.summary.count ? <IncomeExpenseBars data={data.bars} money={money} compact={compact} label="Income and spending by period" /> : <EmptyState title="No income or spending in this period" />}
+        </Card>
+      </div>
+
+      <Card title="Balance history" id="ov-balance" className="mt-4">
+        <BalanceLine data={data.history} money={money} compact={compact} label={`Combined ${cur} balance over time`} />
       </Card>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card title="Recent transactions" id="ov-recent" className="lg:col-span-2" actions={<Link className="text-xs text-blue hover:underline" to="/transactions">View all</Link>} bodyClassName="p-2">
+          {snap.transactions.length ? (
+            <ul>
+              {snap.transactions.slice(0, 8).map((t) => (
+                <TxListItem key={t.id} tx={t} accounts={accountsById} categories={categoriesById} onClick={() => editor.open({ transaction: t })} />
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="Nothing recorded yet" action={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => editor.open()}>Add a transaction</Button>}>
+              Record income and expenses as they happen. Press N any time.
+            </EmptyState>
+          )}
+        </Card>
+        <div className="min-w-0">
+          <Card title="Audit" id="ov-audit" actions={<Link className="text-xs text-blue hover:underline" to="/audit">Open</Link>}>
+            {outstanding.length === 0 ? (
+              <p className="flex items-center gap-2 text-sm text-ok">
+                <ShieldCheck className="size-4" aria-hidden /> No outstanding findings.
+              </p>
+            ) : (
+              <>
+                <p className="text-sm">
+                  <span className="tnum text-2xl font-semibold">{outstanding.length}</span> finding{outstanding.length === 1 ? '' : 's'} to review
+                </p>
+                <ul className="mt-2 space-y-1.5">
+                  {outstanding.slice(0, 3).map((f) => (
+                    <li key={f.id} className="flex items-start gap-2 text-sm">
+                      <Badge tone={f.severity === 'critical' ? 'bad' : f.severity === 'warning' ? 'warn' : 'blue'}>{f.severity}</Badge>
+                      <span className="min-w-0 flex-1 truncate">{f.title}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Card>
+        </div>
+      </div>
+
+      <Link to="/analytics" className="mt-4 inline-flex items-center gap-1 text-sm text-blue hover:underline">
+        Explore analytics <ArrowRight className="size-3.5" aria-hidden />
+      </Link>
     </>
   );
 }

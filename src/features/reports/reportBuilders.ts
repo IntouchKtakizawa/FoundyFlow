@@ -414,7 +414,7 @@ function cellCsv(c: Cell): string | number {
 /** Serialise a report to CSV: a heading block, then each section as its own table. */
 export function reportToCsv(r: Report, generatedAt: string): string {
   const parts: string[] = [];
-  parts.push(toCsv(['FoundyLedger report', r.title], [['Generated', generatedAt], ...r.meta]));
+  parts.push(toCsv(['FoundyFlow report', r.title], [['Generated', generatedAt], ...r.meta]));
   if (r.summary?.length) parts.push(toCsv(['Summary', 'Value'], r.summary.map(([k, v]) => [k, cellCsv(v)]), [1]));
   for (const s of r.sections) {
     const numeric = s.columns.flatMap((c, i) => (c.numeric ? [i] : []));

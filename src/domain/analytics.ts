@@ -8,7 +8,7 @@
  *  - Only accounts in the selected currency are included; currencies are never mixed.
  */
 import type { Account, Category, Recurring, Transaction } from '../types/schemas';
-import { type DateRange, addDays, dayKey, diffDays, eachDay, eachMonth, inRange, monthKey, weekStartKey } from '../lib/dates';
+import { type DateRange, addDays, addMonths, dayKey, diffDays, eachDay, eachMonth, inRange, monthKey, resolveRange, weekStartKey } from '../lib/dates';
 import { roundMinor } from '../lib/money';
 
 export interface AnalyticsFilter {
@@ -261,4 +261,59 @@ export function compare(current: number, previous: number): Comparison {
     changeMinor: current - previous,
     changePercent: previous === 0 ? null : Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10,
   };
+}
+
+export interface MonthRow {
+  /** YYYY-MM */
+  key: string;
+  /** First and last day counted. The current month stops at today. */
+  from: string;
+  to: string;
+  /** True while the month is still running. */
+  partial: boolean;
+  incomeMinor: number;
+  spendingMinor: number;
+  netMinor: number;
+  /** Month over month. A running month is compared with the same days of the month before. */
+  income: Comparison;
+  spending: Comparison;
+  net: Comparison;
+}
+
+/** Income and net spending for the last `months` calendar months, oldest first. */
+export function monthlyComparison(
+  txs: readonly Transaction[],
+  accounts: readonly Account[],
+  opts: { currency: string; months: number; today: string; timeZone: string; accountIds?: readonly string[] | null; categoryIds?: readonly string[] | null },
+): MonthRow[] {
+  const { today, timeZone, months } = opts;
+  const thisMonth = `${today.slice(0, 7)}-01`;
+  const between = (from: string, to: string) => resolveRange('custom', new Date(), timeZone, { from, to });
+  // One extra month in front so the first row has something to compare with.
+  const range = between(addMonths(thisMonth, -months, 1), today);
+  const filter = { currency: opts.currency, accountIds: opts.accountIds, categoryIds: opts.categoryIds };
+  const series = cashFlowSeries(flowTransactions(txs, accounts, { ...filter, range }), range, 'month', timeZone);
+  const running = addDays(today, 1).slice(0, 7) === today.slice(0, 7);
+  return series.slice(1).map((p, i) => {
+    const from = `${p.key}-01`;
+    const last = addDays(addMonths(from, 1, 1), -1);
+    const partial = running && p.key === today.slice(0, 7);
+    let before: { incomeMinor: number; spendingMinor: number; netMinor: number } = series[i]!;
+    if (partial) {
+      const toDate = flowSummary(txs, accounts, { ...filter, range: between(addMonths(from, -1, 1), addMonths(today, -1)) });
+      before = { incomeMinor: toDate.incomeMinor, spendingMinor: toDate.netSpendingMinor, netMinor: toDate.netCashFlowMinor };
+    }
+    return {
+      key: p.key,
+      from,
+      to: p.key === today.slice(0, 7) ? today : last,
+      partial,
+      incomeMinor: p.incomeMinor,
+      spendingMinor: p.spendingMinor,
+      netMinor: p.netMinor,
+      income: compare(p.incomeMinor, before.incomeMinor),
+      spending: compare(p.spendingMinor, before.spendingMinor),
+      net: compare(p.netMinor, before.netMinor),
+    };
+  });
 }

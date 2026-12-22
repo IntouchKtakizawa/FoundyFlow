@@ -14,10 +14,12 @@ import {
   type EntityOf,
   type FindingState,
   type FindingStatus,
+  type Goal,
   type MerchantRule,
   type Reconciliation,
   type Recurring,
   type Settings,
+  type Template,
   type Transaction,
   parseEntity,
 } from '../types/schemas';
@@ -31,6 +33,8 @@ export type TransactionInput = Omit<Transaction, Meta | 'tags'> & { tags?: strin
 export type AccountInput = Omit<Account, Meta | 'archived' | 'icon' | 'color'> & Partial<Pick<Account, 'archived' | 'icon' | 'color'>>;
 export type BudgetInput = Omit<Budget, Meta | 'archived' | 'warnAtPercent'> & Partial<Pick<Budget, 'archived' | 'warnAtPercent'>>;
 export type RecurringInput = Omit<Recurring, Meta | 'skippedDates' | 'active'> & Partial<Pick<Recurring, 'skippedDates' | 'active'>>;
+export type GoalInput = Omit<Goal, Meta | 'archived' | 'savedMinor'> & Partial<Pick<Goal, 'archived' | 'savedMinor'>>;
+export type TemplateInput = Omit<Template, Meta>;
 export type CategoryInput = Pick<Category, 'name' | 'kind'> & Partial<Pick<Category, 'icon' | 'color'>>;
 export type RuleInput = Pick<MerchantRule, 'pattern' | 'categoryId'> & Partial<Pick<MerchantRule, 'match' | 'priority' | 'active'>>;
 
@@ -56,6 +60,9 @@ function normaliseInstant(iso: string): string {
   if (Number.isNaN(d.getTime())) throw new Error('Invalid date');
   return d.toISOString();
 }
+
+/** Stores being wiped: seeding must not write defaults back into them. */
+const resetting = new WeakSet<DataStore>();
 
 export class LedgerService {
   constructor(readonly store: DataStore) {}
@@ -92,7 +99,7 @@ export class LedgerService {
   /** Seed new stores and add the Chore category to existing stores. */
   async ensureSeeded(): Promise<void> {
     const snap = this.store.getSnapshot();
-    if (!snap.ready) return;
+    if (!snap.ready || resetting.has(this.store)) return;
     const t = now();
     const haveCats = new Set(snap.categories.map((c) => c.id));
     const ops: WriteOp[] = [];
@@ -274,6 +281,39 @@ export class LedgerService {
     await this.store.commit([this.put('recurring', this.updated(rec, { skippedDates }), rec.rev)]);
   }
 
+  // ---------------------------------------------------------------- goals
+  async saveGoal(input: GoalInput, before?: Goal): Promise<Goal> {
+    const value = before
+      ? parseEntity('goals', clean(this.updated(before, input)))
+      : parseEntity('goals', clean(this.created({ savedMinor: 0, archived: false, ...input }, 'goal')));
+    await this.store.commit([this.put('goals', value, before ? before.rev : null)]);
+    return value;
+  }
+
+  /** Add to (or, with a negative amount, take from) a goal. Progress never goes below zero. */
+  async contributeToGoal(goal: Goal, deltaMinor: number): Promise<Goal> {
+    const next = parseEntity('goals', this.updated(goal, { savedMinor: Math.max(0, goal.savedMinor + deltaMinor) }));
+    await this.store.commit([this.put('goals', next, goal.rev)]);
+    return next;
+  }
+
+  async deleteGoal(goal: Goal): Promise<void> {
+    await this.store.commit([{ kind: 'delete', collection: 'goals', id: goal.id }]);
+  }
+
+  // ------------------------------------------------------------ templates
+  async saveTemplate(input: TemplateInput, before?: Template): Promise<Template> {
+    const value = before
+      ? parseEntity('templates', clean({ ...input, id: before.id, createdAt: before.createdAt, updatedAt: now(), rev: before.rev + 1 }))
+      : parseEntity('templates', clean(this.created(input, 'tpl')));
+    await this.store.commit([this.put('templates', value, before ? before.rev : null)]);
+    return value;
+  }
+
+  async deleteTemplate(template: Template): Promise<void> {
+    await this.store.commit([{ kind: 'delete', collection: 'templates', id: template.id }]);
+  }
+
   // ------------------------------------------------------- reconciliation
   async reconcileAccount(
     account: Account,
@@ -372,18 +412,44 @@ export class LedgerService {
   }
 
   // ------------------------------------------------------ backup & reset
-  /** Replace all data with a validated backup. Destructive: callers must confirm first. */
+  /**
+   * Replace all data with a validated backup. Destructive: callers must confirm first.
+   *
+   * Records are overwritten in place and only the leftovers are deleted, so the ledger is never
+   * empty in between (nothing re-seeds it, and a failure cannot lose everything). Local mode applies
+   * this in one transaction. Cloud rules need `rev` to move forward from the stored value, and the
+   * history log is immutable, so existing log entries are left as they are.
+   */
   async restoreBackup(data: FullExport): Promise<void> {
-    await this.store.clearAll();
-    const ops: WriteOp[] = [];
+    const current = await this.store.exportAll(true);
+    const puts: WriteOp[] = [];
+    const deletes: WriteOp[] = [];
     for (const name of COLLECTION_NAMES) {
-      for (const row of data[name] as unknown[]) ops.push(this.put(name, row));
+      const stored = new Map((current[name] as { id: string; rev?: number }[]).map((r) => [r.id, r]));
+      for (const row of data[name] as { id: string; rev?: number }[]) {
+        const old = stored.get(row.id);
+        stored.delete(row.id);
+        if (name === 'auditLog' && old) continue;
+        puts.push(this.put(name, old?.rev ? { ...row, rev: old.rev + 1 } : row));
+      }
+      // A backup without preferences keeps the current ones.
+      if (name === 'settings') continue;
+      for (const id of stored.keys()) deletes.push({ kind: 'delete', collection: name, id });
     }
-    ops.push(this.log('data.restore', `Restored a backup (${data.transactions.length} transactions, ${data.accounts.length} accounts)`));
-    await this.store.commit(ops);
+    const note = this.log('data.restore', `Restored a backup (${data.transactions.length} transactions, ${data.accounts.length} accounts)`);
+    // Finding states go first: the audit pass runs on the half-restored ledger between cloud batches,
+    // and would otherwise create the same states itself and get the restore rejected.
+    puts.sort((a, b) => Number(b.collection === 'findingStates') - Number(a.collection === 'findingStates'));
+    await this.store.replace([...puts, note], deletes);
   }
 
   async resetAll(): Promise<void> {
-    await this.store.clearAll();
+    resetting.add(this.store);
+    try {
+      await this.store.clearAll();
+    } catch (e) {
+      resetting.delete(this.store);
+      throw e;
+    }
   }
 }

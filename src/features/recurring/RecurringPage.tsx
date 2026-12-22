@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { BellRing, CalendarClock, Check, Pause, Pencil, Play, Plus, SkipForward, Trash2 } from 'lucide-react';
 import { useEditor } from '../../app/AppContexts';
 import { useDerived, useLedger, useService, useSettings } from '../../app/StoreContext';
@@ -9,18 +9,29 @@ import { Badge, Button, Card, EmptyState, ErrorNote, Field, IconButton, Input, P
 import { annualEquivalent, monthlyEquivalent, nextDue, recurringTotals, upcomingOccurrences, type Occurrence } from '../../domain/recurring';
 import { FREQUENCIES, type Frequency, type Recurring } from '../../types/schemas';
 import { minorToDecimalString, parseMoney } from '../../lib/money';
-import { addDays, fromLocalInputValue } from '../../lib/dates';
+import { addDays, diffDays, fromLocalInputValue } from '../../lib/dates';
 
 const FREQ_LABELS: Record<Frequency, string> = { weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', annually: 'Annually', custom: 'Custom interval' };
+
+const TIMELINE_DAYS = 30;
 
 export default function RecurringPage() {
   const snap = useLedger();
   const fmt = useFormat();
   const { accountsById } = useDerived();
   const [editing, setEditing] = useState<Recurring | 'new' | null>(null);
+  // Undo actions outlive their row, so they read the latest records from here.
+  const latest = useRef(snap.recurring);
+  useEffect(() => {
+    latest.current = snap.recurring;
+  }, [snap.recurring]);
   const today = fmt.today();
   const due = useMemo(
     () => upcomingOccurrences(snap.recurring, snap.transactions, today, fmt.timeZone, 0).filter((o) => o.state === 'due' || o.state === 'overdue'),
+    [snap.recurring, snap.transactions, today, fmt.timeZone],
+  );
+  const upcoming = useMemo(
+    () => upcomingOccurrences(snap.recurring, snap.transactions, today, fmt.timeZone, TIMELINE_DAYS).filter((o) => o.state === 'upcoming'),
     [snap.recurring, snap.transactions, today, fmt.timeZone],
   );
   const totals = recurringTotals(snap.recurring, (id) => accountsById.get(id)?.currency, fmt.currency);
@@ -40,12 +51,14 @@ export default function RecurringPage() {
       </div>
 
       {due.length > 0 && (
-        <Card title="Needs confirmation" id="rec-due" className="mb-4" bodyClassName="p-0">
+        <Card title={`Needs confirmation (${due.length})`} id="rec-due" className="mb-4" bodyClassName="!p-0">
           <ul className="divide-y divide-rule">
-            {due.map((o) => <DueRow key={`${o.recurring.id}-${o.date}`} o={o} />)}
+            {due.map((o) => <DueRow key={`${o.recurring.id}-${o.date}`} o={o} latest={latest} />)}
           </ul>
         </Card>
       )}
+
+      {sorted.length > 0 && <Timeline items={upcoming} today={today} />}
 
       {sorted.length === 0 ? (
         <Card>
@@ -58,7 +71,7 @@ export default function RecurringPage() {
           </EmptyState>
         </Card>
       ) : (
-        <Card title="All recurring items" id="rec-all" bodyClassName="p-0">
+        <Card title="All recurring items" id="rec-all" bodyClassName="!p-0">
           <ul className="divide-y divide-rule">
             {sorted.map((r) => <RecurringRow key={r.id} rec={r} onEdit={() => setEditing(r)} />)}
           </ul>
@@ -84,28 +97,106 @@ function confirmDraft(o: Occurrence, timeZone: string) {
   };
 }
 
-function DueRow({ o }: { o: Occurrence }) {
+function DueRow({ o, latest }: { o: Occurrence; latest: RefObject<Recurring[]> }) {
   const service = useService();
   const editor = useEditor();
   const toast = useToast();
   const fmt = useFormat();
   const { accountsById } = useDerived();
-  const acct = accountsById.get(o.recurring.accountId);
+  const [busy, setBusy] = useState<'confirm' | 'skip' | null>(null);
+  const r = o.recurring;
+  const acct = accountsById.get(r.accountId);
+  const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : 'Could not update');
+
+  /** Records the scheduled amount as is; "Record" opens the editor to change it first. */
+  const confirm = async () => {
+    const draft = confirmDraft(o, fmt.timeZone);
+    if (!draft.occurredAt) return;
+    setBusy('confirm');
+    try {
+      const tx = await service.createTransaction({ ...draft, occurredAt: draft.occurredAt });
+      toast.success(`Recorded ${r.name}`, { label: 'Undo', run: () => void service.deleteTransactions([tx]).catch(fail) });
+    } catch (e) {
+      // Stays busy on success: the row unmounts, and a second tap must not record twice.
+      fail(e);
+      setBusy(null);
+    }
+  };
+
+  const skip = async () => {
+    setBusy('skip');
+    try {
+      await service.skipOccurrence(r, o.date);
+      const undo = () => {
+        const current = latest.current.find((x) => x.id === r.id);
+        if (current) void service.skipOccurrence(current, o.date, false).catch(fail);
+      };
+      toast.success('Skipped this occurrence', { label: 'Undo', run: undo });
+    } catch (e) {
+      // Stays busy on success: the row unmounts, and a second tap must not record twice.
+      fail(e);
+      setBusy(null);
+    }
+  };
+
   return (
-    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
       <BellRing className={cx('size-4', o.state === 'overdue' ? 'text-warn' : 'text-blue')} aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{o.recurring.name}</p>
+        <p className="truncate font-medium">{r.name}</p>
         <p className="text-xs text-muted">
           {o.state === 'overdue' ? 'Expected' : 'Due today'} {fmt.dayKey(o.date)} · {acct?.name ?? 'Unknown account'}
         </p>
       </div>
-      <span className="tnum font-medium">{fmt.money(o.recurring.amountMinor, acct?.currency)}</span>
-      <div className="flex gap-2">
-        <Button size="sm" variant="primary" icon={<Check className="size-3.5" />} onClick={() => editor.open({ draft: confirmDraft(o, fmt.timeZone) })}>Record</Button>
-        <Button size="sm" icon={<SkipForward className="size-3.5" />} onClick={() => void service.skipOccurrence(o.recurring, o.date).then(() => toast.success('Skipped this occurrence'))}>Skip</Button>
+      <span className="tnum font-medium">{fmt.money(r.amountMinor, acct?.currency)}</span>
+      <div className="flex w-full justify-end gap-2 sm:w-auto">
+        <Button size="sm" variant="primary" icon={<Check className="size-3.5" aria-hidden />} loading={busy === 'confirm'} disabled={!!busy || !acct || acct.archived} onClick={() => void confirm()}>Confirm</Button>
+        <Button size="sm" icon={<Pencil className="size-3.5" aria-hidden />} disabled={!!busy} onClick={() => editor.open({ draft: confirmDraft(o, fmt.timeZone) })}>Record</Button>
+        <Button size="sm" variant="ghost" icon={<SkipForward className="size-3.5" aria-hidden />} loading={busy === 'skip'} disabled={!!busy} onClick={() => void skip()}>Skip</Button>
       </div>
     </li>
+  );
+}
+
+function Timeline({ items, today }: { items: Occurrence[]; today: string }) {
+  const fmt = useFormat();
+  const { accountsById } = useDerived();
+  const days = [...new Set(items.map((o) => o.date))];
+  return (
+    <Card title={`Next ${TIMELINE_DAYS} days`} id="rec-next" className="mb-4">
+      {days.length === 0 ? (
+        <p className="text-sm text-muted">Nothing scheduled in the next {TIMELINE_DAYS} days.</p>
+      ) : (
+        <ol className="ml-1.5 border-l border-rule-strong">
+          {days.map((date) => {
+            const away = diffDays(today, date);
+            return (
+              <li key={date} className="relative pb-4 pl-5 last:pb-0">
+                <span aria-hidden className="absolute -left-[5px] top-1.5 size-2.5 rounded-full border-2 border-orange bg-surface" />
+                <p className="text-xs text-muted">
+                  <span className="font-medium text-ink">{fmt.dayKey(date)}</span> · {away === 1 ? 'tomorrow' : `in ${away} days`}
+                </p>
+                <ul className="mt-1 space-y-1">
+                  {items.filter((o) => o.date === date).map((o) => {
+                    const acct = accountsById.get(o.recurring.accountId);
+                    const income = o.recurring.kind === 'income';
+                    return (
+                      <li key={o.recurring.id} className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="min-w-0 truncate">{o.recurring.name}</span>
+                        <span className={cx('tnum shrink-0 font-medium', income && 'text-ok')}>
+                          {income ? '+' : ''}
+                          {fmt.money(o.recurring.amountMinor, acct?.currency)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </Card>
   );
 }
 
@@ -121,9 +212,9 @@ function RecurringRow({ rec, onEdit }: { rec: Recurring; onEdit: () => void }) {
   const next = rec.active ? nextDue(rec, snap.transactions, fmt.today(), fmt.timeZone) : null;
   const ended = rec.endDate && rec.endDate < fmt.today();
   return (
-    <li className={cx('flex flex-wrap items-center gap-3 px-4 py-3', !rec.active && 'opacity-60')}>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 font-medium">
+    <li className={cx('flex flex-wrap items-center gap-3 px-4 py-3', !rec.active && 'bg-surface-2')}>
+      <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+        <p className="flex flex-wrap items-center gap-2 font-medium">
           {rec.name}
           {rec.kind === 'income' && <Badge tone="ok">Income</Badge>}
           {!rec.active && <Badge>Paused</Badge>}
@@ -135,7 +226,7 @@ function RecurringRow({ rec, onEdit }: { rec: Recurring; onEdit: () => void }) {
           {next ? ` · next ${fmt.dayKey(next.date)}${next.state === 'overdue' ? ' (unconfirmed)' : ''}` : ''}
         </p>
       </div>
-      <div className="text-right">
+      <div className="mr-auto sm:mr-0 sm:text-right">
         <p className="tnum font-medium">{fmt.money(rec.amountMinor, acct?.currency)}</p>
         <p className="tnum text-xs text-muted">
           ≈ {fmt.money(monthlyEquivalent(rec), acct?.currency)}/mo · {fmt.money(annualEquivalent(rec), acct?.currency)}/yr

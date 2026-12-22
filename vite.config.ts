@@ -29,7 +29,7 @@ const csp = [
 
 function cspPlugin(): Plugin {
   return {
-    name: 'foundyledger-csp',
+    name: 'foundyflow-csp',
     apply: 'build',
     transformIndexHtml(html) {
       return html.replace(
@@ -49,14 +49,14 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['mark.svg', 'icons/apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'brand/*.svg', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'],
       manifest: {
         id: base,
-        name: 'FoundyLedger',
-        short_name: 'FoundyLedger',
-        description: 'Know where your money goes. Personal finance tracking and auditing by DevFoundy.',
-        theme_color: '#faf8f1',
-        background_color: '#faf8f1',
+        name: 'FoundyFlow',
+        short_name: 'FoundyFlow',
+        description: 'Know where your money goes. Daily cash flow, personal finance tracking and auditing by DevFoundy.',
+        theme_color: '#f7f5f0',
+        background_color: '#f7f5f0',
         display: 'standalone',
         start_url: base,
         scope: base,
