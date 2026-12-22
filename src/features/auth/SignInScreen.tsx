@@ -16,31 +16,42 @@ function GoogleG() {
   );
 }
 
+const POINTS = [
+  { icon: RefreshCw, text: 'Your ledger syncs across your phone, tablet and computer, and keeps working offline.' },
+  { icon: ShieldCheck, text: 'Only your Google account can read your records. FoundyFlow never asks for bank logins, PINs or OTPs.' },
+  { icon: Lock, text: 'Records are stored in Google Firebase. They are encrypted in transit and at rest by Google, but not end-to-end encrypted.' },
+];
+
+function Points() {
+  return POINTS.map((p) => (
+    <li key={p.text} className="flex gap-3">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-wash text-orange-text">
+        <p.icon className="size-[1.125rem]" aria-hidden />
+      </span>
+      <span className="min-w-0 text-muted">{p.text}</span>
+    </li>
+  ));
+}
+
 export function SignInScreen({ initialError, onDemo }: { initialError: string | null; onDemo: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
   return (
-    <div className="flex min-h-dvh items-center justify-center px-4 py-10">
-      <main className="w-full max-w-md">
-        <div className="card print-shadow p-6 sm:p-8">
-          <LogoMark className="mb-6 size-12" />
-          <p className="label mb-1">DevFoundy · v{APP_VERSION}</p>
-          <h1 className="text-3xl"><Wordmark /></h1>
-          <p className="mt-1 text-muted">{TAGLINE}</p>
-          <ul className="mt-6 space-y-2 text-sm">
-            <li className="flex gap-2">
-              <RefreshCw className="mt-0.5 size-4 shrink-0 text-blue" aria-hidden />
-              Your ledger syncs across your phone, tablet and computer, and keeps working offline.
-            </li>
-            <li className="flex gap-2">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-blue" aria-hidden />
-              Only your Google account can read your records. FoundyFlow never asks for bank logins, PINs or OTPs.
-            </li>
-            <li className="flex gap-2">
-              <Lock className="mt-0.5 size-4 shrink-0 text-blue" aria-hidden />
-              Records are stored in Google Firebase. They are encrypted in transit and at rest by Google, but not end-to-end encrypted.
-            </li>
+    <div className="flex min-h-dvh items-center justify-center px-4 py-8">
+      <main className="grid w-full max-w-md items-center gap-8 lg:max-w-4xl lg:grid-cols-2 lg:gap-16">
+        <div>
+          <LogoMark className="mb-5 size-14" />
+          <h1 className="text-4xl font-bold lg:text-5xl">
+            <Wordmark />
+          </h1>
+          <p className="mt-2 text-lg text-muted">{TAGLINE}</p>
+          <ul className="mt-8 hidden space-y-5 text-sm leading-relaxed lg:block">
+            <Points />
           </ul>
+        </div>
+        <div className="card print-shadow p-6 sm:p-8">
+          <h2 className="text-xl font-semibold">Sign in to your ledger</h2>
+          <p className="mt-1 text-sm text-muted">Use the same Google account on every device.</p>
           {error && (
             <div className="mt-5">
               <ErrorNote>{error}</ErrorNote>
@@ -48,7 +59,7 @@ export function SignInScreen({ initialError, onDemo }: { initialError: string | 
           )}
           <Button
             variant="primary"
-            className="mt-6 w-full !py-2.5"
+            className="mt-6 min-h-12 w-full"
             loading={busy}
             icon={<span className="rounded-full bg-white p-0.5"><GoogleG /></span>}
             onClick={async () => {
@@ -68,11 +79,15 @@ export function SignInScreen({ initialError, onDemo }: { initialError: string | 
           <div className="my-5 flex items-center gap-3 text-xs text-muted">
             <span className="h-px flex-1 bg-rule" /> or <span className="h-px flex-1 bg-rule" />
           </div>
-          <Button className="w-full" icon={<FlaskConical className="size-4" aria-hidden />} onClick={onDemo}>
+          <Button className="min-h-11 w-full" icon={<FlaskConical className="size-4" aria-hidden />} onClick={onDemo}>
             Explore the demo
           </Button>
           <p className="mt-2 text-center text-xs text-muted">Demo mode uses synthetic data stored only in this browser.</p>
+          <ul className="mt-6 space-y-4 border-t border-rule pt-5 text-sm leading-relaxed lg:hidden">
+            <Points />
+          </ul>
         </div>
+        <p className="text-xs text-muted lg:col-span-2">DevFoundy · v{APP_VERSION}</p>
       </main>
     </div>
   );

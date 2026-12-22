@@ -44,9 +44,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={api}>
       {children}
-      <div className="no-print pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-3 lg:bottom-6" aria-live="polite" role="status">
+      <div className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-3 md:bottom-6" aria-live="polite" role="status">
         {toasts.map((t) => (
-          <div key={t.id} className="card animate-enter pointer-events-auto flex w-full max-w-md items-center gap-3 px-3 py-2.5 text-sm print-shadow">
+          <div key={t.id} className="card toast-enter pointer-events-auto flex w-full max-w-md items-center gap-3 py-2.5 pl-4 pr-2.5 text-sm print-shadow">
             {t.tone === 'ok' ? <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden /> : <CircleAlert className="size-4 shrink-0 text-bad" aria-hidden />}
             <span className="min-w-0 flex-1">{t.message}</span>
             {t.action && (
@@ -61,7 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 {t.action.label}
               </button>
             )}
-            <button type="button" aria-label="Dismiss" className="text-muted hover:text-ink" onClick={() => dismiss(t.id)}>
+            <button type="button" aria-label="Dismiss" className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink" onClick={() => dismiss(t.id)}>
               <X className="size-4" />
             </button>
           </div>

@@ -15,10 +15,10 @@ export function FullScreenMessage({
 }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center" role={busy ? 'status' : undefined} aria-live="polite">
-      <LogoMark className="size-10" />
+      <LogoMark className="size-14" />
       <div className="flex items-center gap-2">
         {busy && <Loader2 className="size-4 animate-spin text-muted" aria-hidden />}
-        <p className="font-medium">{title}</p>
+        <p className="text-base font-semibold">{title}</p>
       </div>
       {children && <div className="max-w-md text-sm text-muted">{children}</div>}
       {action && (

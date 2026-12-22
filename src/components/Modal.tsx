@@ -48,7 +48,7 @@ export function Modal({
       }}
       aria-labelledby={titleId}
       className={cx(
-        'card m-auto w-[calc(100%-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-hidden p-0 text-ink backdrop:bg-black/40',
+        'card m-auto w-[calc(100%-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-hidden p-0 text-ink backdrop:bg-black/45',
         size === 'sm' ? 'max-w-md' : size === 'lg' ? 'max-w-3xl' : 'max-w-xl',
         sheet ? 'modal-sheet' : 'modal-dialog',
         className,
@@ -57,9 +57,9 @@ export function Modal({
       {open && (
         <div className={cx('flex flex-col', sheet ? 'max-h-[calc(100dvh-1.5rem)] max-sm:max-h-[90dvh]' : 'max-h-[calc(100dvh-1.5rem)]')}>
           {sheet && <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-rule sm:hidden" />}
-          <header className="flex items-start justify-between gap-3 border-b border-rule px-5 py-3">
+          <header className="flex items-start justify-between gap-3 border-b border-rule px-5 py-3.5">
             <div>
-              <h2 id={titleId} className="text-lg font-semibold">
+              <h2 id={titleId} className="text-lg font-semibold leading-7">
                 {title}
               </h2>
               {description && <p className="text-sm text-muted">{description}</p>}
@@ -68,7 +68,7 @@ export function Modal({
               <X className="size-4" />
             </IconButton>
           </header>
-          <div className="overflow-y-auto px-5 py-4">{children}</div>
+          <div className="overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
           {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-rule px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</footer>}
         </div>
       )}
