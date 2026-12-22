@@ -25,7 +25,7 @@ export function DateRangePicker() {
       <div className="flex items-center gap-1">
         <select
           id="range-select"
-          className="field !w-auto !py-1.5 text-sm"
+          className="field !min-h-9 !w-auto max-w-[9.5rem] !py-1.5 sm:max-w-none"
           value={preset}
           onChange={(e) => {
             const v = e.target.value as RangePreset;

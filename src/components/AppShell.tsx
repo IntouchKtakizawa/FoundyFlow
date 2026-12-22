@@ -34,18 +34,22 @@ import { Modal } from './Modal';
 import { DateRangePicker } from './DateRangePicker';
 
 export const NAV = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard, key: 'o' },
-  { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight, key: 't' },
-  { to: '/accounts', label: 'Accounts', icon: Landmark, key: 'a' },
-  { to: '/analytics', label: 'Analytics', icon: ChartColumn, key: 'y' },
-  { to: '/audit', label: 'Audit Centre', icon: ShieldCheck, key: 'u' },
-  { to: '/budgets', label: 'Budgets', icon: Target, key: 'b' },
-  { to: '/recurring', label: 'Recurring', icon: CalendarClock, key: 'r' },
-  { to: '/reports', label: 'Reports', icon: FileText, key: 'p' },
-  { to: '/settings', label: 'Settings', icon: Settings, key: 's' },
+  { to: '/', label: 'Overview', icon: LayoutDashboard, key: 'o', group: 'Money' },
+  { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight, key: 't', group: 'Money' },
+  { to: '/accounts', label: 'Accounts', icon: Landmark, key: 'a', group: 'Money' },
+  { to: '/budgets', label: 'Budgets', icon: Target, key: 'b', group: 'Plan' },
+  { to: '/recurring', label: 'Recurring', icon: CalendarClock, key: 'r', group: 'Plan' },
+  { to: '/analytics', label: 'Analytics', icon: ChartColumn, key: 'y', group: 'Insights' },
+  { to: '/reports', label: 'Reports', icon: FileText, key: 'p', group: 'Insights' },
+  { to: '/audit', label: 'Audit Centre', icon: ShieldCheck, key: 'u', group: 'Insights' },
+  { to: '/settings', label: 'Settings', icon: Settings, key: 's', group: 'App' },
 ] as const;
 
-const MOBILE_PRIMARY = ['/', '/transactions', '/accounts', '/audit'];
+type NavItem = (typeof NAV)[number];
+const GROUPS = ['Money', 'Plan', 'Insights', 'App'] as const;
+/** Phone bottom bar: two links, the Add button, one link, More. */
+const MOBILE_LEFT = ['/', '/transactions'];
+const MOBILE_RIGHT = ['/accounts'];
 const SHOW_RANGE = ['/', '/analytics', '/transactions'];
 
 function Brand({ collapsed }: { collapsed?: boolean }) {
@@ -55,11 +59,23 @@ function Brand({ collapsed }: { collapsed?: boolean }) {
       {!collapsed && (
         <div className="leading-tight">
           <p><Wordmark /></p>
-          <p className="label !text-[0.625rem]">by DevFoundy</p>
+          <p className="text-[0.6875rem] text-muted">by DevFoundy</p>
         </div>
       )}
     </div>
   );
+}
+
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const update = () => setMatches(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [query]);
+  return matches;
 }
 
 export function SyncIndicator({ compact }: { compact?: boolean }) {
@@ -119,7 +135,7 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
   const { user, mode, signOut, exitDemo } = useStoreContext();
   if (mode === 'demo')
     return (
-      <Button size="sm" className="w-full" onClick={() => void exitDemo()} title="Leave demo mode and delete demo data">
+      <Button size="sm" className="w-full" onClick={() => void exitDemo()} aria-label={collapsed ? 'Exit demo' : undefined} title="Leave demo mode and delete demo data">
         {collapsed ? <X className="size-4" /> : 'Exit demo'}
       </Button>
     );
@@ -140,66 +156,76 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?: () => void }) {
   const { outstanding } = useAudit();
   return (
     <aside
       className={cx(
-        'no-print sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-rule bg-paper transition-[width] duration-200 lg:flex',
-        collapsed ? 'w-[4.25rem]' : 'w-60',
+        'no-print sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-rule bg-paper transition-[width] duration-200 md:flex',
+        collapsed ? 'w-[4.5rem]' : 'w-60',
       )}
-      aria-label="Primary"
     >
-      <div className={cx('flex items-center border-b border-rule px-3 py-3.5', collapsed ? 'justify-center' : 'justify-between')}>
+      <div className={cx('flex h-14 shrink-0 items-center px-3', collapsed ? 'justify-center' : 'justify-between pl-4')}>
         <Brand collapsed={collapsed} />
-        {!collapsed && (
-          <IconButton label="Collapse sidebar" onClick={onToggle}>
+        {!collapsed && onToggle && (
+          <IconButton label="Collapse sidebar" className="text-muted" onClick={onToggle}>
             <PanelLeftClose className="size-4" />
           </IconButton>
         )}
       </div>
-      {collapsed && (
-        <div className="flex justify-center py-2">
-          <IconButton label="Expand sidebar" onClick={onToggle}>
+      {collapsed && onToggle && (
+        <div className="flex justify-center">
+          <IconButton label="Expand sidebar" className="text-muted" onClick={onToggle}>
             <PanelLeftOpen className="size-4" />
           </IconButton>
         </div>
       )}
-      <nav className="flex-1 overflow-y-auto px-2 py-2">
-        <ul className="space-y-0.5">
-          {NAV.map((n) => (
-            <li key={n.to}>
-              <NavLink
-                to={n.to}
-                end={n.to === '/'}
-                title={collapsed ? n.label : undefined}
-                className={({ isActive }) =>
-                  cx(
-                    'flex items-center gap-3 rounded-[3px] px-2.5 py-2 text-sm transition-colors',
-                    collapsed && 'justify-center',
-                    isActive ? 'bg-wash font-medium text-ink' : 'text-muted hover:bg-surface-2 hover:text-ink',
-                  )
-                }
-              >
-                <n.icon className="size-4 shrink-0" aria-hidden />
-                {!collapsed && <span className="flex-1">{n.label}</span>}
-                {n.to === '/audit' && outstanding.length > 0 && (
-                  <span
-                    className={cx('tnum rounded-[2px] bg-bad-wash px-1.5 text-xs font-medium text-bad', collapsed && 'sr-only')}
-                    aria-label={`${outstanding.length} outstanding findings`}
+      <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label="Primary">
+        {GROUPS.map((group, gi) => (
+          <div key={group} className={cx(gi > 0 && (collapsed ? 'mt-2 border-t border-rule pt-2' : 'mt-4'))}>
+            {!collapsed && group !== 'App' && <p className="mb-1 px-2.5 text-xs font-medium text-muted">{group}</p>}
+            <ul className="space-y-0.5" aria-label={group}>
+              {NAV.filter((n) => n.group === group).map((n) => (
+                <li key={n.to}>
+                  <NavLink
+                    to={n.to}
+                    end={n.to === '/'}
+                    title={collapsed ? n.label : undefined}
+                    aria-label={collapsed ? n.label : undefined}
+                    className={({ isActive }) =>
+                      cx(
+                        'relative flex min-h-10 items-center gap-3 rounded-[10px] border px-2.5 text-sm transition-colors',
+                        collapsed && 'justify-center',
+                        isActive
+                          ? 'border-rule bg-surface font-semibold text-ink shadow-[var(--shadow-card)] [&>svg]:text-orange-text'
+                          : 'border-transparent text-muted hover:bg-surface-2 hover:text-ink',
+                      )
+                    }
                   >
-                    {outstanding.length}
-                  </span>
-                )}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+                    <n.icon className="size-[1.125rem] shrink-0" aria-hidden />
+                    {!collapsed && <span className="flex-1 truncate">{n.label}</span>}
+                    {n.to === '/audit' && outstanding.length > 0 && (
+                      <>
+                        <span
+                          className={cx('tnum rounded-full bg-bad-wash px-1.5 text-xs font-semibold text-bad', collapsed && 'sr-only')}
+                          aria-label={`${outstanding.length} outstanding findings`}
+                        >
+                          {outstanding.length}
+                        </span>
+                        {collapsed && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-bad" />}
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
       <div className="space-y-3 border-t border-rule p-3">
-        <div className={cx('flex', collapsed ? 'justify-center' : 'justify-between')}>
+        <div className={cx('flex items-center', collapsed ? 'justify-center' : 'justify-between')}>
           <SyncIndicator compact={collapsed} />
-          {!collapsed && <span className="label self-center">v{APP_VERSION}</span>}
+          {!collapsed && <span className="text-xs text-muted">v{APP_VERSION}</span>}
         </div>
         <UserBlock collapsed={collapsed} />
       </div>
@@ -207,47 +233,81 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
   );
 }
 
+const barItem = 'relative flex h-16 w-full cursor-pointer flex-col items-center justify-center gap-1 text-[0.6875rem] focus-visible:-outline-offset-2';
+
+function BarLink({ item }: { item: NavItem }) {
+  return (
+    <li>
+      <NavLink to={item.to} end={item.to === '/'} className={({ isActive }) => cx(barItem, isActive ? 'font-semibold text-ink [&>svg]:text-orange-text' : 'text-muted')}>
+        <item.icon className="size-[1.375rem]" aria-hidden />
+        {item.label}
+      </NavLink>
+    </li>
+  );
+}
+
 function MobileNav() {
   const { pathname } = useLocation();
   const { outstanding } = useAudit();
+  const editor = useEditor();
   // The sheet is tied to the route it was opened on, so navigating closes it.
   const [moreFor, setMoreFor] = useState<string | null>(null);
   const moreOpen = moreFor === pathname;
-  const setMoreOpen = (v: boolean) => setMoreFor(v ? pathname : null);
-  const primary = NAV.filter((n) => MOBILE_PRIMARY.includes(n.to));
-  const more = NAV.filter((n) => !MOBILE_PRIMARY.includes(n.to));
+  const close = () => setMoreFor(null);
+  const inBar = [...MOBILE_LEFT, ...MOBILE_RIGHT];
+  const more = NAV.filter((n) => !inBar.includes(n.to));
+  const moreActive = more.some((n) => pathname.startsWith(n.to));
   return (
     <>
-      <nav className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Primary">
+      <nav className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-rule bg-surface pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Primary">
         <ul className="grid grid-cols-5">
-          {primary.map((n) => (
-            <li key={n.to}>
-              <NavLink
-                to={n.to}
-                end={n.to === '/'}
-                className={({ isActive }) => cx('relative flex flex-col items-center gap-0.5 py-2 text-[0.6875rem]', isActive ? 'text-blue' : 'text-muted')}
-              >
-                <n.icon className="size-5" aria-hidden />
-                {n.label === 'Audit Centre' ? 'Audit' : n.label}
-                {n.to === '/audit' && outstanding.length > 0 && <span className="absolute right-[28%] top-1.5 size-2 rounded-full bg-bad" aria-label="Outstanding findings" />}
-              </NavLink>
-            </li>
+          {NAV.filter((n) => MOBILE_LEFT.includes(n.to)).map((n) => (
+            <BarLink key={n.to} item={n} />
+          ))}
+          <li className="flex justify-center">
+            <button
+              type="button"
+              aria-label="Add transaction"
+              onClick={() => editor.open()}
+              className="-mt-5 flex size-14 cursor-pointer items-center justify-center rounded-full border-4 border-paper bg-orange text-[#1c1b1f] shadow-[var(--shadow-pop)] transition-transform box-content active:scale-95"
+            >
+              <Plus className="size-6" strokeWidth={2.5} aria-hidden />
+            </button>
+          </li>
+          {NAV.filter((n) => MOBILE_RIGHT.includes(n.to)).map((n) => (
+            <BarLink key={n.to} item={n} />
           ))}
           <li>
-            <button type="button" className="flex w-full flex-col items-center gap-0.5 py-2 text-[0.6875rem] text-muted" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" aria-expanded={moreOpen}>
-              <Menu className="size-5" aria-hidden />
+            <button
+              type="button"
+              className={cx(barItem, moreActive ? 'font-semibold text-ink [&>svg]:text-orange-text' : 'text-muted')}
+              onClick={() => setMoreFor(pathname)}
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+            >
+              <Menu className="size-[1.375rem]" aria-hidden />
               More
+              {outstanding.length > 0 && <span role="img" className="absolute right-[30%] top-2.5 size-2 rounded-full bg-bad" aria-label="Outstanding findings" />}
             </button>
           </li>
         </ul>
       </nav>
-      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More" size="sm">
+      <Modal open={moreOpen} onClose={close} title="More" size="sm" sheet>
         <ul className="grid grid-cols-2 gap-2">
           {more.map((n) => (
             <li key={n.to}>
-              <NavLink to={n.to} className={({ isActive }) => cx('card flex items-center gap-2 p-3 text-sm', isActive && 'border-blue')}>
-                <n.icon className="size-4" aria-hidden />
-                {n.label}
+              <NavLink
+                to={n.to}
+                onClick={close}
+                className={({ isActive }) =>
+                  cx('flex min-h-14 items-center gap-2.5 rounded-xl border px-3 text-sm font-medium', isActive ? 'border-orange-text bg-wash' : 'border-rule hover:bg-surface-2')
+                }
+              >
+                <n.icon className="size-[1.125rem] shrink-0 text-orange-text" aria-hidden />
+                <span className="flex-1">{n.label}</span>
+                {n.to === '/audit' && outstanding.length > 0 && (
+                  <span className="tnum rounded-full bg-bad-wash px-1.5 text-xs font-semibold text-bad">{outstanding.length}</span>
+                )}
               </NavLink>
             </li>
           ))}
@@ -255,7 +315,7 @@ function MobileNav() {
         <div className="mt-4 space-y-3 border-t border-rule pt-3">
           <div className="flex items-center justify-between">
             <SyncIndicator />
-            <span className="label">FoundyFlow v{APP_VERSION}</span>
+            <span className="text-xs text-muted">FoundyFlow v{APP_VERSION}</span>
           </div>
           <UserBlock collapsed={false} />
         </div>
@@ -278,7 +338,7 @@ function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () => void }
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt>
-              <kbd className="chip font-mono">{k}</kbd>
+              <kbd className="chip border-rule-strong font-mono">{k}</kbd>
             </dt>
             <dd className="self-center">{v}</dd>
           </div>
@@ -330,7 +390,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [help, setHelp] = useState(false);
   const { pathname } = useLocation();
   const editor = useEditor();
-  const { mode, user } = useStoreContext();
+  const { mode } = useStoreContext();
+  // Tablets get the icon rail without overwriting the saved desktop preference.
+  const tablet = useMediaQuery('(min-width: 48rem) and (max-width: 63.99rem)');
   useShortcuts(() => setHelp(true));
   useEffect(() => {
     localStorage.setItem('foundyledger.sidebar', collapsed ? 'collapsed' : 'expanded');
@@ -344,38 +406,32 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:bg-surface focus:p-2">
         Skip to content
       </a>
-      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
+      <Sidebar collapsed={tablet || collapsed} onToggle={tablet ? undefined : () => setCollapsed((c) => !c)} />
       <div className="flex min-w-0 flex-1 flex-col">
         {mode === 'demo' && (
           <div className="no-print border-b border-warn bg-warn-wash px-4 py-1.5 text-center text-xs text-warn" role="note">
             Demo mode: everything here is synthetic sample data, stored separately from your real records.
           </div>
         )}
-        <header className="no-print sticky top-0 z-30 flex items-center gap-2 border-b border-rule bg-paper/95 px-3 py-2.5 backdrop-blur-[2px] sm:px-5">
-          <div className="lg:hidden">
+        <header className="no-print sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-rule bg-paper px-3 sm:px-5 lg:px-8">
+          <div className="md:hidden">
             <Brand collapsed />
           </div>
-          <p className="truncate font-medium lg:hidden">{current?.label ?? 'FoundyFlow'}</p>
-          <div className="ml-auto flex items-center gap-2">
+          <p className="truncate font-semibold md:hidden">{current?.label ?? 'FoundyFlow'}</p>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             {SHOW_RANGE.includes(pathname) && <DateRangePicker />}
-            <span className="lg:hidden">
+            <span className="md:hidden">
               <SyncIndicator compact />
             </span>
-            <IconButton label="Keyboard shortcuts" className="hidden lg:inline-flex" onClick={() => setHelp(true)}>
+            <IconButton label="Keyboard shortcuts" className="hidden text-muted md:inline-flex" onClick={() => setHelp(true)}>
               <Keyboard className="size-4" />
             </IconButton>
-            <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => editor.open()} aria-keyshortcuts="n" title="New transaction (N)">
-              <span className="hidden sm:inline">Add</span>
-              <span className="sr-only sm:hidden">Add transaction</span>
+            <Button variant="primary" className="hidden md:inline-flex" icon={<Plus className="size-4" aria-hidden />} onClick={() => editor.open()} aria-keyshortcuts="n" title="New transaction (N)">
+              Add
             </Button>
-            {user && (
-              <span className="lg:hidden">
-                <Avatar />
-              </span>
-            )}
           </div>
         </header>
-        <main id="main" className="print-area mx-auto w-full max-w-7xl flex-1 px-3 pb-28 pt-5 sm:px-5 lg:pb-10">
+        <main id="main" className="print-area mx-auto w-full max-w-7xl flex-1 px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 sm:px-5 md:pb-10 lg:px-8 lg:pt-7">
           {children}
         </main>
       </div>

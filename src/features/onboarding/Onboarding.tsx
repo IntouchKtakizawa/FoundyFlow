@@ -32,23 +32,23 @@ export function Onboarding() {
   return (
     <div className="flex min-h-dvh items-start justify-center px-4 py-8 sm:items-center">
       <main className="w-full max-w-xl">
-        <ol className="mb-4 flex items-center gap-2" aria-label="Setup progress">
+        <ol className="mb-5 flex items-center gap-2" aria-label="Setup progress">
           {STEPS.map((s, i) => (
-            <li key={s} className="flex flex-1 flex-col gap-1">
-              <span className={cx('h-1 rounded-[1px]', i <= step ? 'bg-blue' : 'bg-rule')} />
-              <span className={cx('label !text-[0.625rem]', i === step && '!text-ink')} aria-current={i === step ? 'step' : undefined}>
+            <li key={s} className="flex flex-1 flex-col gap-2">
+              <span className={cx('h-1.5 rounded-full transition-colors', i <= step ? 'bg-orange-text' : 'bg-rule-strong')} />
+              <span className={cx('text-xs', i === step ? 'font-semibold text-ink' : 'text-muted')} aria-current={i === step ? 'step' : undefined}>
                 {s}
               </span>
             </li>
           ))}
         </ol>
-        <div className="card print-shadow animate-enter p-6 sm:p-8" key={step}>
+        <div className="card print-shadow animate-enter p-6 sm:p-10" key={step}>
           {step === 0 && (
             <div>
               <LogoMark className="mb-5 size-11" />
               <p className="label">DevFoundy · v{APP_VERSION}</p>
-              <h1 className="mt-1 text-3xl font-semibold">Welcome to FoundyFlow</h1>
-              <p className="mt-2 text-muted">{TAGLINE} Record income and spending across your accounts, check them against your real balances, and spot anything that doesn’t add up.</p>
+              <h1 className="mt-1 text-3xl font-bold">Welcome to FoundyFlow</h1>
+              <p className="mt-3 leading-relaxed text-muted">{TAGLINE} Record income and spending across your accounts, check them against your real balances, and spot anything that doesn’t add up.</p>
               <p className="mt-4 text-sm text-muted">
                 {mode === 'cloud'
                   ? 'Your records sync to your Google account so you can use them on every device.'
@@ -68,7 +68,7 @@ export function Onboarding() {
           )}
           {step === 1 && (
             <div>
-              <h1 className="text-2xl font-semibold">Your preferences</h1>
+              <h1 className="text-2xl font-bold">Your preferences</h1>
               <p className="mt-1 text-sm text-muted">You can change these any time in Settings.</p>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <Field label="Main currency" htmlFor="ob-currency" hint="Used for totals and new accounts.">
@@ -115,7 +115,7 @@ export function Onboarding() {
           )}
           {step === 2 && (
             <div>
-              <h1 className="text-2xl font-semibold">Add your first account</h1>
+              <h1 className="text-2xl font-bold">Add your first account</h1>
               <p className="mt-1 text-sm text-muted">
                 A bank account, your cash wallet, savings or an e-wallet. Enter the balance it has today (or on the date you start tracking). You’ll never be asked for account numbers or banking passwords.
               </p>
@@ -143,7 +143,7 @@ export function Onboarding() {
               <span className="mb-4 flex size-10 items-center justify-center rounded-full bg-ok-wash text-ok">
                 <Check className="size-5" aria-hidden />
               </span>
-              <h1 className="text-2xl font-semibold">You’re ready</h1>
+              <h1 className="text-2xl font-bold">You’re ready</h1>
               <p className="mt-2 text-muted">
                 {createdName ? `“${createdName}” is set up. ` : 'You can add accounts any time from the Accounts page. '}
                 Record transactions as they happen, then reconcile against your real balance in the Audit Centre.
@@ -159,7 +159,7 @@ export function Onboarding() {
         </div>
         {step > 0 && step < 3 && (
           <p className="mt-3 text-center text-xs">
-            <button type="button" className="text-muted underline hover:text-ink" onClick={() => void finish(false)}>
+            <button type="button" className="min-h-11 cursor-pointer px-3 text-muted underline underline-offset-4 hover:text-ink" onClick={() => void finish(false)}>
               Skip setup
             </button>
           </p>
