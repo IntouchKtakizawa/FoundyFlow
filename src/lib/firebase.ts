@@ -60,7 +60,10 @@ export function getFirebase(): Promise<FirebaseHandles> {
       fsMod.connectFirestoreEmulator(db, '127.0.0.1', 8080);
     }
     return { app, auth, db };
-  })();
+  })().catch((e: unknown) => {
+    handles = null; // e.g. the SDK chunk failed to load while offline: allow another attempt
+    throw e;
+  });
   return handles;
 }
 
@@ -87,16 +90,32 @@ export function watchAuth(cb: (user: User | null) => void, onError: (e: Error) =
   };
 }
 
+const UPLOAD_WAIT_MS = 4000;
+
 /**
  * Sign out and wipe this device's offline copy of the ledger (Firestore cache),
  * so the next person using this browser cannot read it. Reloads the app.
+ * Writes still queued (including ones from an earlier, offline session) would be
+ * lost with the cache, so the user is asked first.
  */
 export async function signOutAndClear(): Promise<void> {
   const { auth, db } = await getFirebase();
-  const [{ signOut }, { terminate, clearIndexedDbPersistence }] = await Promise.all([import('firebase/auth'), import('firebase/firestore')]);
+  const [{ signOut }, { terminate, clearIndexedDbPersistence, waitForPendingWrites }] = await Promise.all([import('firebase/auth'), import('firebase/firestore')]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const uploaded = await Promise.race([
+    waitForPendingWrites(db).then(
+      () => true,
+      () => false,
+    ),
+    new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), UPLOAD_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (!uploaded && !window.confirm('Some changes have not uploaded yet and will be lost if you sign out now. Sign out anyway?')) return;
   await signOut(auth);
-  await terminate(db);
   try {
+    await terminate(db);
     await clearIndexedDbPersistence(db);
   } catch (e) {
     console.warn('[FoundyFlow] Could not clear the offline cache; another tab may still be open.', e instanceof Error ? e.message : '');

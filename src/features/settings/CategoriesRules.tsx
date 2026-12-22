@@ -26,9 +26,9 @@ export function CategoriesPanel() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <Checkbox id="cat-arch" label="Show archived" checked={showArchived} onChange={setShowArchived} />
         <span className="flex-1" />
-        <p className="text-xs text-muted">Archiving hides a category from pickers. Past transactions keep it.</p>
+        <p className="text-xs text-muted">Edit a category to change its colour and icon. Archiving hides it from pickers; past transactions keep it.</p>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         {(['expense', 'income'] as const).map((kind) => (
           <Card
             key={kind}
@@ -39,11 +39,13 @@ export function CategoriesPanel() {
           >
             <ul className="divide-y divide-rule">
               {list(kind).map((c) => (
-                <li key={c.id} className={cx('flex items-center gap-3 px-4 py-2', c.archived && 'opacity-60')}>
+                <li key={c.id} className={cx('flex min-h-12 items-center gap-3 px-4 py-2', c.archived && 'opacity-60')}>
                   <Swatch icon={c.icon} color={c.color} size="sm" />
-                  <span className="flex-1 text-sm">{c.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm">{c.name}</span>
                   {c.archived && <Badge>Archived</Badge>}
-                  <span className="tnum text-xs text-muted">{usage.get(c.id) ?? 0}</span>
+                  <span className="tnum text-xs text-muted" title="Transactions using this category">
+                    {usage.get(c.id) ?? 0}<span className="sr-only"> transactions</span>
+                  </span>
                   <IconButton label={`Edit ${c.name}`} onClick={() => setEditing(c)}><Pencil className="size-4" /></IconButton>
                   <IconButton
                     label={c.archived ? `Restore ${c.name}` : `Archive ${c.name}`}
@@ -62,7 +64,7 @@ export function CategoriesPanel() {
   );
 }
 
-const SWATCHES = ['#3339a9', '#2f7d5b', '#b25a00', '#a3324a', '#6a4bb3', '#1f7a8c', '#8a6d1f', '#5c585b'];
+const SWATCHES = ['#c4502f', '#b25a00', '#8a6d1f', '#5f7a1f', '#2f7d5b', '#1f7a8c', '#2563a8', '#3339a9', '#6a4bb3', '#8e3b7c', '#a3324a', '#5c585b'];
 
 function CategoryForm({ initial, onClose }: { initial: Category | { kind: Category['kind'] }; onClose: () => void }) {
   const snap = useLedger();
@@ -104,6 +106,10 @@ function CategoryForm({ initial, onClose }: { initial: Category | { kind: Catego
       }
     >
       <form className="space-y-3" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <div className="flex items-center gap-3 rounded-[var(--radius-brand)] bg-surface-2 p-3" aria-hidden>
+          <Swatch icon={icon} color={color} />
+          <span className="truncate text-sm font-medium">{name.trim() || 'New category'}</span>
+        </div>
         <Field label="Name" htmlFor="c-name" error={error}>
           <Input id="c-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         </Field>
@@ -114,10 +120,10 @@ function CategoryForm({ initial, onClose }: { initial: Category | { kind: Catego
               <button
                 key={n}
                 type="button"
-                aria-label={n}
+                aria-label={n.replace(/-/g, ' ')}
                 aria-pressed={icon === n}
                 onClick={() => setIcon(n)}
-                className={cx('grid size-8 place-items-center rounded-[3px] border', icon === n ? 'border-blue bg-wash text-blue' : 'border-rule hover:bg-surface-2')}
+                className={cx('grid size-9 place-items-center rounded-[var(--radius-brand)] border transition-colors', icon === n ? 'border-orange bg-wash' : 'border-rule hover:bg-surface-2')}
               >
                 <Icon name={n} />
               </button>
@@ -134,11 +140,11 @@ function CategoryForm({ initial, onClose }: { initial: Category | { kind: Catego
                 aria-label={`Colour ${s}`}
                 aria-pressed={color === s}
                 onClick={() => setColor(s)}
-                className={cx('size-7 rounded-[3px] border-2', color === s ? 'border-ink' : 'border-transparent')}
+                className={cx('size-8 rounded-full border-2 border-surface', color === s && 'ring-2 ring-ink')}
                 style={{ background: s }}
               />
             ))}
-            <input type="color" aria-label="Custom colour" value={color} onChange={(e) => setColor(e.target.value)} className="h-7 w-9 cursor-pointer rounded-[3px] border border-rule bg-transparent" />
+            <input type="color" aria-label="Custom colour" value={color} onChange={(e) => setColor(e.target.value)} className="h-8 w-10 cursor-pointer rounded-[var(--radius-brand)] border border-rule bg-transparent" />
           </div>
         </fieldset>
         <button type="submit" hidden />
@@ -164,7 +170,7 @@ export function RulesPanel() {
       <InfoNote>
         Rules suggest a category from the merchant name using simple text matching. They are not AI and never change transactions you already saved. The highest priority match wins; ties go to exact, then starts-with, then the longest pattern.
       </InfoNote>
-      <div className="my-4 grid gap-4 lg:grid-cols-[1fr_320px]">
+      <div className="my-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
         <Card title="Merchant rules" id="rules-list" bodyClassName="p-0" actions={<Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => setEditing('new')}>Add rule</Button>}>
           {rules.length === 0 ? (
             <EmptyState title="No rules" />

@@ -63,7 +63,7 @@ function BackupCard() {
 
   return (
     <Card title="Back up" id="data-backup">
-      <p className="text-sm text-muted">A backup contains every account, transaction, category, rule, budget, recurring item, reconciliation and history entry.</p>
+      <p className="text-sm text-muted">A backup contains every account, transaction, category, rule, budget, recurring item, savings goal, template, reconciliation and history entry.</p>
       <div className="mt-3">
         <Button icon={<Download className="size-4" />} loading={busy === 'plain'} onClick={() => void exportPlain()}>Download backup (JSON)</Button>
         <p className="mt-1.5 text-xs text-warn">Plain backups are readable by anyone who gets the file.</p>
@@ -89,6 +89,8 @@ function BackupCard() {
 // ------------------------------------------------------------------- Restore
 function RestoreCard() {
   const { mode } = useStoreContext();
+  const sync = useSync();
+  const offline = mode === 'cloud' && sync.status === 'offline';
   const service = useService();
   const toast = useToast();
   const fmt = useFormat();
@@ -154,18 +156,19 @@ function RestoreCard() {
       )}
       {error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
       {parsed && (
-        <div className="mt-3 rounded-[3px] border border-rule p-3 text-sm">
+        <div className="mt-3 rounded-[var(--radius-brand)] border border-rule p-3 text-sm">
           <p className="font-medium">Backup checked: valid</p>
           <p className="text-xs text-muted">Created {fmt.dateTime(parsed.exportedAt)} by version {parsed.appVersion}</p>
           <ul className="mt-2 grid grid-cols-2 gap-x-4 text-xs">
-            {(['accounts', 'transactions', 'categories', 'rules', 'budgets', 'recurring', 'reconciliations', 'auditLog'] as const).map((k) => (
+            {(['accounts', 'transactions', 'categories', 'rules', 'budgets', 'recurring', 'goals', 'templates', 'reconciliations', 'auditLog'] as const).map((k) => (
               <li key={k} className="flex justify-between"><span className="text-muted">{k === 'auditLog' ? 'history entries' : k}</span><span className="tnum">{parsed.counts[k]}</span></li>
             ))}
           </ul>
           <div className="mt-3 flex gap-2">
-            <Button variant="danger" icon={<RotateCcw className="size-4" />} onClick={() => setConfirming(true)}>Replace my data with this backup</Button>
+            <Button variant="danger" icon={<RotateCcw className="size-4" />} disabled={offline} onClick={() => setConfirming(true)}>Replace my data with this backup</Button>
             <Button variant="ghost" onClick={reset}>Cancel</Button>
           </div>
+          {offline && <p className="mt-1.5 text-xs text-muted">Connect to the internet to restore into your cloud ledger.</p>}
         </div>
       )}
       <ConfirmDialog
@@ -203,8 +206,11 @@ function CsvCard() {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Lines of possible duplicates the user chose to import anyway. */
+  const [included, setIncluded] = useState<ReadonlySet<number>>(new Set());
 
   const run = (t: string, acct: string) => {
+    setIncluded(new Set());
     try {
       setPreview(
         previewImport(t, {
@@ -240,8 +246,17 @@ function CsvCard() {
     setText(null);
     setPreview(null);
     setFileName('');
+    setIncluded(new Set());
     if (fileRef.current) fileRef.current.value = '';
   };
+  const toImport = preview ? preview.rows.flatMap((r) => (r.tx && (r.status === 'ok' || (r.status === 'possible' && included.has(r.line))) ? [r.tx] : [])) : [];
+  const toggle = (line: number, on: boolean) => {
+    const next = new Set(included);
+    if (on) next.add(line);
+    else next.delete(line);
+    setIncluded(next);
+  };
+  const skippedPossible = preview ? preview.possible - included.size : 0;
 
   return (
     <Card title="CSV import and export" id="data-csv" className="lg:col-span-2">
@@ -256,7 +271,7 @@ function CsvCard() {
         <Button icon={<FileUp className="size-4" />} onClick={() => fileRef.current?.click()}>Import CSV…</Button>
       </div>
       <p className="mt-2 text-xs text-muted">
-        Columns: date (YYYY-MM-DD or DD/MM/YYYY), amount, and optionally time, type, currency, account, to_account, category, merchant, description, notes, tags. Rows already imported are detected and skipped.
+        Columns: date (YYYY-MM-DD or DD/MM/YYYY), amount, and optionally time, type, currency, account, to_account, category, merchant, description, notes, tags. Rows already imported are skipped. Rows that look like something you entered by hand are left out unless you include them.
       </p>
       {error && <div className="mt-3"><ErrorNote>{error}</ErrorNote></div>}
       {text && preview && (
@@ -270,21 +285,34 @@ function CsvCard() {
             <p className="text-sm">
               <span className="font-medium">{fileName}</span>: <Badge tone="ok">{preview.ok.length} ready</Badge>{' '}
               <Badge tone="neutral">{preview.duplicates} already imported</Badge>{' '}
+              {preview.possible > 0 && <><Badge tone="warn">{preview.possible} possible duplicate{preview.possible === 1 ? '' : 's'}</Badge>{' '}</>}
               <Badge tone={preview.errors ? 'bad' : 'neutral'}>{preview.errors} with errors</Badge>
             </p>
           </div>
           {preview.missingColumns.length > 0 && <ErrorNote>Missing required columns: {preview.missingColumns.join(', ')}</ErrorNote>}
           {preview.rows.length > 0 && (
-            <div className="max-h-80 overflow-auto rounded-[3px] border border-rule">
+            <div className="max-h-80 overflow-auto rounded-[var(--radius-brand)] border border-rule" tabIndex={0} role="region" aria-label="Import preview">
               <table className="table">
                 <thead>
                   <tr><th>Line</th><th>Status</th><th>Date</th><th>Type</th><th>Description</th><th>Category</th><th className="text-right">Amount</th><th>Notes</th></tr>
                 </thead>
                 <tbody>
                   {preview.rows.slice(0, 200).map((r) => (
-                    <tr key={r.line} className={cx(r.status === 'error' && 'bg-bad-wash', r.status === 'duplicate' && 'opacity-60')}>
+                    <tr key={r.line} className={cx(r.status === 'error' && 'bg-bad-wash', r.status === 'duplicate' && 'opacity-60', r.status === 'possible' && 'bg-warn-wash')}>
                       <td className="tnum">{r.line}</td>
-                      <td><Badge tone={r.status === 'ok' ? 'ok' : r.status === 'error' ? 'bad' : 'neutral'}>{r.status === 'ok' ? 'ready' : r.status}</Badge></td>
+                      <td className="whitespace-nowrap">
+                        {r.status === 'possible' ? (
+                          <>
+                            <Badge tone="warn">possible duplicate</Badge>
+                            <label className="mt-1 flex min-h-8 cursor-pointer items-center gap-1.5 text-xs">
+                              <input type="checkbox" className="size-4" checked={included.has(r.line)} onChange={(e) => toggle(r.line, e.target.checked)} aria-label={`Include line ${r.line} anyway`} />
+                              Include
+                            </label>
+                          </>
+                        ) : (
+                          <Badge tone={r.status === 'ok' ? 'ok' : r.status === 'error' ? 'bad' : 'neutral'}>{r.status === 'ok' ? 'ready' : r.status}</Badge>
+                        )}
+                      </td>
                       <td className="whitespace-nowrap">{r.tx ? fmt.date(r.tx.occurredAt) : ''}</td>
                       <td>{r.tx?.type ?? ''}</td>
                       <td className="max-w-[16rem] truncate">{r.tx ? r.tx.merchant || r.tx.description || '' : ''}</td>
@@ -298,16 +326,17 @@ function CsvCard() {
             </div>
           )}
           {preview.rows.length > 200 && <p className="text-xs text-muted">Showing the first 200 of {preview.rows.length} rows.</p>}
-          <div className="flex gap-2">
+          {skippedPossible > 0 && <p className="text-xs text-muted">{skippedPossible} possible duplicate{skippedPossible === 1 ? '' : 's'} will be skipped.</p>}
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="primary"
-              disabled={!preview.ok.length}
+              disabled={!toImport.length}
               loading={busy}
               onClick={async () => {
                 setBusy(true);
                 try {
-                  await service.importTransactions(preview.ok, fileName || 'CSV');
-                  toast.success(`Imported ${preview.ok.length} transactions`);
+                  await service.importTransactions(toImport, fileName || 'CSV');
+                  toast.success(`Imported ${toImport.length} transaction${toImport.length === 1 ? '' : 's'}`);
                   cancel();
                 } catch (e) {
                   setError(e instanceof Error ? e.message : 'Import failed. Nothing was imported.');
@@ -316,7 +345,7 @@ function CsvCard() {
                 }
               }}
             >
-              Import {preview.ok.length} transaction{preview.ok.length === 1 ? '' : 's'}
+              Import {toImport.length} transaction{toImport.length === 1 ? '' : 's'}
             </Button>
             <Button variant="ghost" onClick={cancel}>Cancel</Button>
           </div>

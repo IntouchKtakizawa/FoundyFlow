@@ -37,6 +37,11 @@ import {
 import { newId } from '../lib/id';
 
 const BATCH_LIMIT = 450;
+/**
+ * Collections added after the first release. If the deployed security rules do not cover them yet,
+ * the ledger must still open (and delete/export) instead of waiting forever for them.
+ */
+const OPTIONAL_COLLECTIONS: ReadonlySet<CollectionName> = new Set(['goals', 'templates']);
 
 type Meta = { fromCache: boolean; hasPendingWrites: boolean; received: boolean };
 
@@ -49,7 +54,8 @@ export class CloudStore implements DataStore {
   private listeners = new Set<() => void>();
   private syncListeners = new Set<() => void>();
   private pendingCommits = 0;
-  private listenerError: string | null = null;
+  /** A failed listener never delivers again, so its error stays until the store is replaced. */
+  private listenerErrors = new Map<CollectionName, string>();
   private conflicts: SyncConflict[] = [];
   private syncState: SyncState = { status: 'syncing', pendingWrites: 0, lastError: null, conflicts: [] };
   private online = typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -70,7 +76,11 @@ export class CloudStore implements DataStore {
           { includeMetadataChanges: true },
           (snap) => this.onCollection(name, snap),
           (err) => {
-            this.listenerError = err.code === 'permission-denied' ? 'Access denied by the server. Try signing out and in again.' : err.message;
+            this.listenerErrors.set(name, err.code === 'permission-denied' ? 'Access denied by the server. Try signing out and in again.' : err.message);
+            if (OPTIONAL_COLLECTIONS.has(name)) {
+              this.meta.set(name, { fromCache: false, hasPendingWrites: false, received: true });
+              this.queueRebuild();
+            }
             this.emitSync();
           },
         ),
@@ -94,7 +104,6 @@ export class CloudStore implements DataStore {
       snap.forEach((d) => map.set(d.id, d.data()));
     }
     this.meta.set(name, { fromCache: snap.metadata.fromCache, hasPendingWrites: snap.metadata.hasPendingWrites, received: true });
-    this.listenerError = null;
     this.queueRebuild();
     this.emitSync();
   }
@@ -149,7 +158,8 @@ export class CloudStore implements DataStore {
     const pendingInCache = metas.some((m) => m.hasPendingWrites);
     const fromCache = metas.some((m) => m.fromCache);
     let status: SyncState['status'];
-    if (this.listenerError) status = 'error';
+    const listenerError = this.listenerErrors.values().next().value ?? null;
+    if (listenerError) status = 'error';
     else if (!this.online) status = 'offline';
     else if (this.pendingCommits > 0 || pendingInCache || fromCache) status = 'syncing';
     else status = 'synced';
@@ -157,7 +167,7 @@ export class CloudStore implements DataStore {
     this.syncState = {
       status,
       pendingWrites: this.pendingCommits,
-      lastError: this.listenerError ?? (this.conflicts.length ? `${this.conflicts.length} change(s) were not saved` : null),
+      lastError: listenerError ?? (this.conflicts.length ? `${this.conflicts.length} change(s) were not saved` : null),
       conflicts: this.conflicts,
     };
     this.syncListeners.forEach((l) => l());
@@ -240,6 +250,9 @@ export class CloudStore implements DataStore {
   }
 
   async exportAll(): Promise<FullExport> {
+    // Never hand out a backup that silently lacks a collection.
+    if ([...this.listenerErrors.keys()].some((n) => !OPTIONAL_COLLECTIONS.has(n)))
+      throw new Error('Some of your data could not be loaded. Reload the app and try again.');
     const out = {} as Record<CollectionName, unknown[]>;
     for (const name of COLLECTION_NAMES) {
       const rows = name === 'auditLog' ? await this.readAll(name) : [...this.data.get(name)!].map(([id, raw]) => ({ ...(raw as object), id }));
@@ -251,13 +264,20 @@ export class CloudStore implements DataStore {
   /** Permanently delete every document. Requires a connection so the deletion is confirmed. */
   async clearAll(): Promise<void> {
     if (!this.online) throw new Error('Connect to the internet to delete your cloud data.');
+    // Read everything before deleting anything, so a failed read cannot leave a half-deleted ledger.
+    const refs = [];
     for (const name of COLLECTION_NAMES) {
-      const snap = await getDocsFromServer(collection(this.db, 'users', this.uid, name));
-      for (let i = 0; i < snap.docs.length; i += BATCH_LIMIT) {
-        const batch = writeBatch(this.db);
-        for (const d of snap.docs.slice(i, i + BATCH_LIMIT)) batch.delete(d.ref);
-        await batch.commit();
+      try {
+        const snap = await getDocsFromServer(collection(this.db, 'users', this.uid, name));
+        refs.push(...snap.docs.map((d) => d.ref));
+      } catch (e) {
+        if (!(OPTIONAL_COLLECTIONS.has(name) && (e as { code?: string }).code === 'permission-denied')) throw e;
       }
+    }
+    for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(this.db);
+      for (const r of refs.slice(i, i + BATCH_LIMIT)) batch.delete(r);
+      await batch.commit();
     }
   }
 

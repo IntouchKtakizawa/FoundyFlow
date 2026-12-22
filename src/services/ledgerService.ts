@@ -61,6 +61,9 @@ function normaliseInstant(iso: string): string {
   return d.toISOString();
 }
 
+/** Stores being wiped: seeding must not write defaults back into them. */
+const resetting = new WeakSet<DataStore>();
+
 export class LedgerService {
   constructor(readonly store: DataStore) {}
 
@@ -96,7 +99,7 @@ export class LedgerService {
   /** Seed new stores and add the Chore category to existing stores. */
   async ensureSeeded(): Promise<void> {
     const snap = this.store.getSnapshot();
-    if (!snap.ready) return;
+    if (!snap.ready || resetting.has(this.store)) return;
     const t = now();
     const haveCats = new Set(snap.categories.map((c) => c.id));
     const ops: WriteOp[] = [];
@@ -409,18 +412,41 @@ export class LedgerService {
   }
 
   // ------------------------------------------------------ backup & reset
-  /** Replace all data with a validated backup. Destructive: callers must confirm first. */
+  /**
+   * Replace all data with a validated backup. Destructive: callers must confirm first.
+   *
+   * Records are overwritten in place and only the leftovers are deleted, so the ledger is never
+   * empty in between (nothing re-seeds it, and a failure cannot lose everything). Local mode applies
+   * this in one transaction. Cloud rules need `rev` to move forward from the stored value, and the
+   * history log is immutable, so existing log entries are left as they are.
+   */
   async restoreBackup(data: FullExport): Promise<void> {
-    await this.store.clearAll();
-    const ops: WriteOp[] = [];
+    const current = await this.store.exportAll();
+    const puts: WriteOp[] = [];
+    const deletes: WriteOp[] = [];
     for (const name of COLLECTION_NAMES) {
-      for (const row of data[name] as unknown[]) ops.push(this.put(name, row));
+      const stored = new Map((current[name] as { id: string; rev?: number }[]).map((r) => [r.id, r]));
+      for (const row of data[name] as { id: string; rev?: number }[]) {
+        const old = stored.get(row.id);
+        stored.delete(row.id);
+        if (name === 'auditLog' && old) continue;
+        puts.push(this.put(name, old?.rev ? { ...row, rev: old.rev + 1 } : row));
+      }
+      // A backup without preferences keeps the current ones.
+      if (name === 'settings') continue;
+      for (const id of stored.keys()) deletes.push({ kind: 'delete', collection: name, id });
     }
-    ops.push(this.log('data.restore', `Restored a backup (${data.transactions.length} transactions, ${data.accounts.length} accounts)`));
-    await this.store.commit(ops);
+    const note = this.log('data.restore', `Restored a backup (${data.transactions.length} transactions, ${data.accounts.length} accounts)`);
+    await this.store.commit([...puts, ...deletes, note]);
   }
 
   async resetAll(): Promise<void> {
-    await this.store.clearAll();
+    resetting.add(this.store);
+    try {
+      await this.store.clearAll();
+    } catch (e) {
+      resetting.delete(this.store);
+      throw e;
+    }
   }
 }
