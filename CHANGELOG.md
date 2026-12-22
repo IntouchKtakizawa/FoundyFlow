@@ -2,6 +2,34 @@
 
 All notable changes to FoundyFlow (formerly FoundyLedger) are recorded here. The format follows Keep a Changelog and the project uses Semantic Versioning.
 
+## 0.3.0 — product overhaul
+
+### Upgrade note
+- Cloud mode: deploy the updated `firestore.rules` **before or together with** the new app. Without them, savings goals and templates cannot be saved to Firestore. The rest of the ledger keeps working.
+
+### Added
+- Savings goals (on the Budgets page): target, saved amount, target date, required monthly amount, add and withdraw, archive. Goals are a tracker only; they never create transactions or change balances.
+- Transaction templates: save one from the editor and apply it in one tap.
+- Month-by-month income and spending comparison (6 or 12 months) on Overview and Analytics, with drill-down from months and categories into Transactions.
+- Advanced transaction filters (type, categories, accounts, currency, tags, amount and date range) with removable chips, and keyboard shortcuts for edit, duplicate and save.
+- CSV import marks rows that match a hand-entered transaction as possible duplicates, with a per-row choice that is off by default.
+- One-tap Confirm (with Undo) for upcoming recurring items, and a 30-day timeline.
+- Category colour and icon editor, and a currency preview in Settings.
+
+### Changed
+- New design system for light and dark themes, a grouped sidebar, a tablet icon rail and a phone tab bar with a central Add button.
+- Redesigned Overview (balance first, then the calendar with spending heat levels), Transactions, Budgets, Accounts, Analytics, Reports, Audit and Settings.
+- Database schema 3 adds the `goals` and `templates` collections. The upgrade is additive; existing records and older backups load unchanged.
+
+### Fixed
+- Restoring a backup no longer deletes everything before writing it back.
+- Backup export now fails with an error instead of silently leaving out a collection that did not load.
+- Signing out waits for queued offline writes and asks before discarding them.
+- Re-importing a CSV exported by FoundyFlow no longer duplicates hand entries, and a mismatched currency column is rejected rather than ignored.
+- Delete all data no longer re-creates the default records.
+- Horizontal overflow on phones (Analytics and Settings).
+- A category no longer survives switching a transaction from expense to income, and "Save and add another" no longer carries the recurring link to the next entry.
+
 ## 0.2.0 — calendar overview and FoundyFlow identity
 
 ### Added

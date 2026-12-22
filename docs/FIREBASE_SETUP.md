@@ -21,6 +21,8 @@ FoundyFlow is hosted on GitHub Pages. Firebase provides only Authentication and 
 
 ## 4. Publish the security rules
 
+> **Upgrading to 0.3.0:** publish the updated `firestore.rules` before or together with the new app, or savings goals and templates cannot be saved.
+
 Choose one:
 
 - **Console:** open Firestore → **Rules**, paste the contents of `firestore.rules`, then **Publish**.

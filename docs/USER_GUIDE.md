@@ -42,7 +42,9 @@ The calendar at the top of the Overview shows one month at a time.
 
 ## Finding and fixing transactions
 
-- **Search and filter:** the **Transactions** page has search (`/`), filters, sorting and a date range.
+- **Search and filter:** the **Transactions** page has search (`/`), sorting and filters for type, category, account, currency, tag, amount and date range. Active filters show as chips that you can remove.
+- **Templates:** save an entry as a template from the form, then apply it in one tap next time.
+- **From a chart:** select a month or a category in Overview or Analytics to open the matching transactions.
 - **Bulk actions:** select rows to categorise or delete them in bulk. Deleting asks for confirmation and offers **Undo**.
 - **Details:** click a transaction to see its details and change history, edit it, duplicate it or record a refund.
 
@@ -66,16 +68,19 @@ The calendar at the top of the Overview shows one month at a time.
 - **Audit history:** every change to transactions, accounts and reconciliations, with before and after values. You can export it as CSV.
   - This history helps you trace changes, but it is not a tamper-proof record.
 
-## Analytics, budgets and recurring items
+## Analytics, budgets, goals and recurring items
 
 - **Analytics:** where money goes by category, merchant and time. Comparisons are with the previous period, and you can filter by account, category and currency.
 - **Budgets:**
   - Set a monthly or custom-period amount for everything or for one category.
   - Choose when to be alerted (80% by default).
   - Previous months are shown for context.
+- **Savings goals** (optional, on the Budgets page):
+  - Set a target and, if you like, a date. The app shows how much to save each month.
+  - Add or withdraw amounts as you save. Goals do not create transactions or change account balances.
 - **Recurring:**
   - Add subscriptions, bills and regular income.
-  - Due and overdue items appear at the top. **Record** confirms one and opens a prefilled entry; **Skip** marks it as not happening.
+  - Due and overdue items appear at the top. **Confirm** records the scheduled amount with **Undo**; **Record** opens a prefilled entry to adjust first; **Skip** marks it as not happening.
   - Estimated monthly and annual commitments are shown.
 
 ## Reports
@@ -97,7 +102,7 @@ Everything below is under **Settings → Data**:
   - Choose a backup file. It is checked completely before anything happens.
   - Restoring replaces all current data and needs you to type RESTORE.
 - **CSV import:**
-  - Preview each row as ready, already imported or error. Choose an account for rows without one, then import.
+  - Preview each row as ready, already imported, possible duplicate or error. Possible duplicates match an entry you typed yourself and are left out unless you tick them. Choose an account for rows without one, then import.
   - Importing the same file twice does not create duplicates.
 - **Delete all data:** permanent, and needs you to type DELETE.
 
@@ -110,6 +115,9 @@ Settings → **Privacy & sync** explains where your data is stored. It also show
 | `N` | Add a transaction |
 | `/` | Search transactions |
 | `?` | Show shortcuts |
+| `E` / `D` | Edit or duplicate the focused transaction |
+| Up / Down | Move between transactions |
+| `Ctrl`/`⌘` + `Enter` | Save in the form (add `Shift` to save and add another) |
 | `G` then `O` / `T` / `A` / `Y` / `U` / `B` / `R` / `P` / `S` | Go to Overview, Transactions, Accounts, Analytics, Audit, Budgets, Recurring, Reports, Settings |
 
 ## Install and offline use

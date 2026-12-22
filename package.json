@@ -1,7 +1,7 @@
 {
   "name": "foundyflow",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "FoundyFlow by DevFoundy: know where your money goes. Daily cash flow, personal finance tracking, reconciliation and auditing.",
   "type": "module",
   "license": "MIT",

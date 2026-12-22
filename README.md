@@ -6,26 +6,30 @@
 
 FoundyFlow is a record-keeping tool. You record income, spending, transfers and refunds across your bank accounts, cash and e-wallets. It works out every balance from your records, checks them against your real balances, and points out entries that look inconsistent. It never connects to a bank, never asks for banking credentials, and never invents transactions.
 
-Version 0.2.0 · MIT licence · Defaults: English, Thai baht (THB), Asia/Bangkok.
+Version 0.3.0 · MIT licence · Defaults: English, Thai baht (THB), Asia/Bangkok.
 
 ## Features
 
 - **Accounts:** bank, cash, savings, wallet and other account types, with Thai bank presets (SCB, KBank, Krungthai, Bangkok Bank). Balances are always calculated from the ledger.
 - **Transactions:**
   - Five types: income, expense, transfer, refund, and labelled balance adjustment.
-  - Quick add (`N`), search (`/`), filters, sorting and bulk categorisation.
+  - Quick add (`N`), search (`/`), advanced filters, sorting and bulk categorisation.
+  - One-tap duplicate and reusable templates.
   - Duplicate warnings, confirmed delete with undo, and a per-transaction change history.
 - **Categorisation:** rule-based merchant matching (e.g. Sukiya → Food, BTS → Transport). It is not AI.
 - **Audit Centre:**
   - Reconciliation with a full breakdown and discrepancy tracking.
   - Ten consistency checks, each with a severity, an explanation and a review workflow.
   - A before/after change history.
-- **Analytics, budgets, recurring items and reports:**
+- **Overview:** total balance, this period's income and spending, and a spending calendar with daily breakdowns.
+- **Analytics, budgets, goals, recurring items and reports:**
+  - Month-by-month comparisons and charts that open the matching transactions.
+  - Optional budgets and savings goals. Goals never create transactions.
   - 8 report types, with CSV export and print/PDF output.
 - **Data:**
   - Versioned schema with migrations.
   - JSON backup and restore, plus AES-GCM encrypted backups.
-  - CSV import with preview and duplicate prevention.
+  - CSV import with preview, duplicate detection and a per-row choice for possible duplicates.
 - **Sync (optional):**
   - Google sign-in with Firestore sync across devices.
   - Works offline, shows sync status, and handles conflicts safely.

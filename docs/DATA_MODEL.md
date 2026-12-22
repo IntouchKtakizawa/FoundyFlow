@@ -1,6 +1,6 @@
 # Data model
 
-The schemas in `src/types/schemas.ts` (Zod) are the single source of truth. `SCHEMA_VERSION` is 2. The local Dexie database uses the same collections, and so does Firestore under `users/{uid}/{collection}/{id}`.
+The schemas in `src/types/schemas.ts` (Zod) are the single source of truth. `SCHEMA_VERSION` is 3. The local Dexie database uses the same collections, and so does Firestore under `users/{uid}/{collection}/{id}`.
 
 ## Common fields
 
@@ -58,6 +58,15 @@ The schemas in `src/types/schemas.ts` (Zod) are the single source of truth. `SCH
 
 - **Fields:** `name`, `kind` (expense | income), `amountMinor`, `accountId`, `categoryId?`, `merchant?`, `frequency` (weekly | monthly | quarterly | annually | custom), `intervalDays?` (custom), `startDate`, `endDate?`, `skippedDates[]`, `active`, `notes?`.
 
+### goals
+
+- **Fields:** `name`, `currency`, `targetMinor`, `savedMinor` (0 or more), `targetDate?`, `notes?`, `archived`.
+- A goal is a tracker only. It creates no transactions and changes no account balance.
+
+### templates
+
+- **Fields:** `name`, `type` (expense | income | transfer), `amountMinor?`, `accountId`, `toAccountId?`, `categoryId?`, `merchant?`, `notes?`.
+
 ### reconciliations
 
 - **Fields:** `accountId`, `currency`, `asOf`, `actualMinor`, `breakdown`, `differenceMinor` (actual − expected), `status` (matched | discrepancy | resolved), `note?`, `resolvedAt?`.
@@ -93,6 +102,9 @@ Dexie versions live in `src/db/dexie.ts`:
 
 - **v1:** the original tables.
 - **v2:** adds `findingStates` and `auditLog`, and backfills `rev` and `tags` on older rows.
+- **v3:** adds `goals` and `templates`. Existing tables are not changed.
+
+Backups made before a collection existed restore with that collection empty.
 
 Backups record their format version. `parseBackup` validates every record, checks references (accounts, categories, refund links) and rejects duplicate IDs before a restore begins.
 
@@ -101,7 +113,7 @@ Backups record their format version. `parseBackup` validates every record, check
 The plain backup format:
 
 ```json
-{ "format": "foundyledger-backup", "schemaVersion": 2, "appVersion": "0.1.0", "exportedAt": "…", "data": { "accounts": [], "transactions": [] } }
+{ "format": "foundyledger-backup", "schemaVersion": 3, "appVersion": "0.3.0", "exportedAt": "…", "data": { "accounts": [], "transactions": [] } }
 ```
 
 The encrypted envelope, `foundyledger-backup-encrypted`:
