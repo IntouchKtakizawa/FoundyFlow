@@ -19,10 +19,10 @@ export function useDrill() {
   return {
     /** A month bar counts income as well as spending, also within one category. */
     month(row: { from: string; to: string }, account: string | undefined, category: string | undefined, currency: string) {
-      go({ from: row.from, to: row.to, type: FLOWS, account, category: categoryParam(category), currency });
+      go({ counted: '1', from: row.from, to: row.to, type: FLOWS, account, category: categoryParam(category), currency });
     },
     category(key: string, account: string | undefined, currency: string) {
-      go({ category: categoryParam(key), type: SPENDING, account, currency });
+      go({ counted: '1', category: categoryParam(key), type: SPENDING, account, currency });
     },
   };
 }

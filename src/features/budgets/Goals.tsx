@@ -219,6 +219,8 @@ export function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () => void }
   const service = useService();
   const toast = useToast();
   const fmt = useFormat();
+  // Saving is checked against the goal as it was opened, so a change made elsewhere is not overwritten.
+  const [original] = useState(goal);
   const [name, setName] = useState(goal?.name ?? '');
   const [currency, setCurrency] = useState(goal?.currency ?? settings.currency);
   const [target, setTarget] = useState(goal ? minorToDecimalString(goal.targetMinor, goal.currency) : '');
@@ -251,12 +253,12 @@ export function GoalForm({ goal, onClose }: { goal?: Goal; onClose: () => void }
           name: name.trim(),
           currency,
           targetMinor: parsedTarget.minor,
-          savedMinor: goal ? goal.savedMinor : parsedSaved?.ok ? parsedSaved.minor : 0,
+          savedMinor: original ? original.savedMinor : parsedSaved?.ok ? parsedSaved.minor : 0,
           targetDate: targetDate || undefined,
           notes: notes.trim() || undefined,
-          archived: goal?.archived ?? false,
+          archived: original?.archived ?? false,
         },
-        goal,
+        original,
       );
       toast.success(goal ? 'Goal updated' : 'Goal created');
       onClose();

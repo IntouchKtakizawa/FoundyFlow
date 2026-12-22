@@ -238,6 +238,35 @@ export class CloudStore implements DataStore {
     }
   }
 
+  async replace(puts: WriteOp[], deletes: WriteOp[]): Promise<void> {
+    if (!this.online) throw new Error('Connect to the internet to restore into your cloud ledger.');
+    const send = async (ops: WriteOp[], failure: string) => {
+      for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(this.db);
+        for (const op of ops.slice(i, i + BATCH_LIMIT)) {
+          if (op.kind === 'delete') batch.delete(this.ref(op.collection, op.id));
+          else batch.set(this.ref(op.collection, (op.value as { id: string }).id), op.value as DocumentData);
+        }
+        await batch.commit().catch(() => {
+          throw new Error(failure);
+        });
+      }
+    };
+    await send(puts, 'The server rejected part of the restore. Nothing was deleted. Reload and try again.');
+    await send(deletes, 'The backup was restored, but some older records could not be removed. Run the restore again.');
+  }
+
+  private async readFromServer(name: CollectionName): Promise<unknown[]> {
+    try {
+      const snap = await getDocsFromServer(collection(this.db, 'users', this.uid, name));
+      return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+    } catch (e) {
+      // Rules that predate a collection deny reading it; a restore that needs it then fails on write.
+      if (OPTIONAL_COLLECTIONS.has(name) && (e as { code?: string }).code === 'permission-denied') return [];
+      throw new Error('Could not read your current data from the server. Check your connection and try again.', { cause: e });
+    }
+  }
+
   private async readAll(name: CollectionName): Promise<unknown[]> {
     const ref = collection(this.db, 'users', this.uid, name);
     let snap;
@@ -249,13 +278,17 @@ export class CloudStore implements DataStore {
     return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
   }
 
-  async exportAll(): Promise<FullExport> {
+  async exportAll(fromServer = false): Promise<FullExport> {
     // Never hand out a backup that silently lacks a collection.
     if ([...this.listenerErrors.keys()].some((n) => !OPTIONAL_COLLECTIONS.has(n)))
       throw new Error('Some of your data could not be loaded. Reload the app and try again.');
     const out = {} as Record<CollectionName, unknown[]>;
     for (const name of COLLECTION_NAMES) {
-      const rows = name === 'auditLog' ? await this.readAll(name) : [...this.data.get(name)!].map(([id, raw]) => ({ ...(raw as object), id }));
+      const rows = fromServer
+        ? await this.readFromServer(name)
+        : name === 'auditLog'
+          ? await this.readAll(name)
+          : [...this.data.get(name)!].map(([id, raw]) => ({ ...(raw as object), id }));
       out[name] = rows.map((r) => safeParseEntity(name, r)).flatMap((r) => (r.ok ? [r.value] : []));
     }
     return out as FullExport;

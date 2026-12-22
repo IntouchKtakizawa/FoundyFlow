@@ -50,6 +50,15 @@ describe('rules older than the app', () => {
     await svc.createAccount({ name: 'Cash', type: 'cash', currency: 'THB', openingBalanceMinor: 0, openingDate: '2026-01-01T00:00:00.000Z' });
     while (!store.getSnapshot().accounts.length && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
     expect((await store.exportAll()).accounts).toHaveLength(1);
+
+    // A restore the server partly rejects must not delete anything.
+    const account = { name: 'Bank', type: 'bank' as const, currency: 'THB', openingBalanceMinor: 0, openingDate: '2026-01-01T00:00:00.000Z' };
+    const backup = await store.exportAll(true);
+    const t = '2026-01-01T00:00:00.000Z';
+    backup.goals.push({ id: 'g1', name: 'Trip', currency: 'THB', targetMinor: 100, savedMinor: 0, archived: false, createdAt: t, updatedAt: t, rev: 1 });
+    await svc.createAccount(account);
+    await expect(svc.restoreBackup(backup)).rejects.toThrow('Nothing was deleted');
+    expect((await store.exportAll(true)).accounts).toHaveLength(2);
     await svc.resetAll();
     expect((await store.exportAll()).accounts).toHaveLength(0);
   });

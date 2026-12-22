@@ -3,11 +3,13 @@
  *
  * Deep-link params (comma separated where plural): `type`, `category`
  * (ids or `__none__`), `account`, `tag`, `currency`, `from` / `to` (YYYY-MM-DD, override
- * the header date range on this page only) and `ids`.
+ * the header date range on this page only), `ids` and `counted=1` (only entries the charts count,
+ * i.e. none dated before their account's opening date).
  */
 import { addDays, dayKey, inRange, startOfDayKey, type DateRange } from '../../lib/dates';
 import { parseMoney } from '../../lib/money';
 import { refundCategory } from '../../domain/analytics';
+import { appliesTo } from '../../domain/ledger';
 import type { Transaction } from '../../types/schemas';
 
 export const UNCATEGORISED = '__none__';
@@ -25,6 +27,7 @@ export interface Filters {
   from: string;
   to: string;
   ids: string[] | null;
+  counted: boolean;
 }
 
 const list = (v: string | null) => (v ? v.split(',').filter(Boolean) : []);
@@ -50,6 +53,7 @@ export function readFilters(params: URLSearchParams, local: { q: string; min: st
     from: validDayKey(params.get('from')),
     to: validDayKey(params.get('to')),
     ids: ids.length ? ids : null,
+    counted: params.get('counted') === '1',
   };
 }
 
@@ -68,7 +72,7 @@ export function effectiveRange(f: Pick<Filters, 'from' | 'to'>, range: DateRange
 export function filterTransactions(
   txs: readonly Transaction[],
   f: Filters,
-  opts: { range: DateRange; timeZone: string; currencyOf: (accountId: string) => string },
+  opts: { range: DateRange; timeZone: string; currencyOf: (accountId: string) => string; openingDateOf?: (accountId: string) => string | undefined },
 ): Transaction[] {
   if (f.ids) {
     const ids = new Set(f.ids);
@@ -80,6 +84,10 @@ export function filterTransactions(
   const byId = new Map(txs.map((t) => [t.id, t]));
   return txs.filter((t) => {
     if (!inRange(t.occurredAt, range)) return false;
+    if (f.counted) {
+      const openingDate = opts.openingDateOf?.(t.accountId);
+      if (openingDate && !appliesTo({ openingDate }, t)) return false;
+    }
     if (f.types.length && !f.types.includes(t.type)) return false;
     if (f.accounts.length && !f.accounts.includes(t.accountId) && !(t.toAccountId && f.accounts.includes(t.toAccountId))) return false;
     if (f.currencies.length && !f.currencies.includes(opts.currencyOf(t.accountId))) return false;

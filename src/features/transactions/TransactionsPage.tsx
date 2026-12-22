@@ -116,7 +116,7 @@ export default function TransactionsPage() {
     }
   };
   const dir = sort.dir === 'asc' ? 1 : -1;
-  const filtered = filterTransactions(snap.transactions, filters, { range, timeZone: settings.timeZone, currencyOf }).sort((a, b) => {
+  const filtered = filterTransactions(snap.transactions, filters, { range, timeZone: settings.timeZone, currencyOf, openingDateOf: (id) => accountsById.get(id)?.openingDate }).sort((a, b) => {
     const ka = key(a);
     const kb = key(b);
     return (ka < kb ? -1 : ka > kb ? 1 : 0) * dir || (a.occurredAt < b.occurredAt ? 1 : -1);

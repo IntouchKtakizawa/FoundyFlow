@@ -297,7 +297,7 @@ function CsvCard() {
                   <tr><th>Line</th><th>Status</th><th>Date</th><th>Type</th><th>Description</th><th>Category</th><th className="text-right">Amount</th><th>Notes</th></tr>
                 </thead>
                 <tbody>
-                  {preview.rows.slice(0, 200).map((r) => (
+                  {preview.rows.filter((r, i) => i < 200 || r.status === 'possible').map((r) => (
                     <tr key={r.line} className={cx(r.status === 'error' && 'bg-bad-wash', r.status === 'duplicate' && 'opacity-60', r.status === 'possible' && 'bg-warn-wash')}>
                       <td className="tnum">{r.line}</td>
                       <td className="whitespace-nowrap">
@@ -325,7 +325,7 @@ function CsvCard() {
               </table>
             </div>
           )}
-          {preview.rows.length > 200 && <p className="text-xs text-muted">Showing the first 200 of {preview.rows.length} rows.</p>}
+          {preview.rows.length > 200 && <p className="text-xs text-muted">Showing the first 200 of {preview.rows.length} rows, plus every possible duplicate.</p>}
           {skippedPossible > 0 && <p className="text-xs text-muted">{skippedPossible} possible duplicate{skippedPossible === 1 ? '' : 's'} will be skipped.</p>}
           <div className="flex flex-wrap gap-2">
             <Button

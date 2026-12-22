@@ -83,3 +83,19 @@ describe('transaction filters', () => {
     for (const key of ['id', 'rev', 'createdAt', 'updatedAt', 'recurringId', 'recurringDate', 'importFingerprint']) expect(copy).not.toHaveProperty(key);
   });
 });
+
+describe('chart drill-downs', () => {
+  it('leaves out entries dated before the account opened, as the charts do', () => {
+    const early = { id: 'early', type: 'expense', accountId: 'a', amountMinor: 100, occurredAt: '2026-03-10T05:00:00.000Z', tags: [] };
+    const later = { ...early, id: 'later', occurredAt: '2026-03-20T05:00:00.000Z' };
+    const run = (query: string) =>
+      filterTransactions([early, later] as never, filters(query), {
+        range: { start: null, end: new Date(8640000000000000), fromKey: null, toKey: '9999-12-31' },
+        timeZone: 'Asia/Bangkok',
+        currencyOf: () => 'THB',
+        openingDateOf: () => '2026-03-15T00:00:00.000Z',
+      }).map((t) => t.id);
+    expect(run('')).toEqual(['early', 'later']);
+    expect(run('counted=1')).toEqual(['later']);
+  });
+});

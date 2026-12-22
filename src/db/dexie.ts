@@ -195,6 +195,10 @@ export class LocalStore implements DataStore {
     });
   }
 
+  async replace(puts: WriteOp[], deletes: WriteOp[]): Promise<void> {
+    await this.commit([...puts, ...deletes]);
+  }
+
   async exportAll(): Promise<FullExport> {
     const out = {} as Record<CollectionName, unknown[]>;
     for (const name of COLLECTION_NAMES) out[name] = parseRows(name, await this.db.t(name).toArray());

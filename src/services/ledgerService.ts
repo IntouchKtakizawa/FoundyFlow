@@ -421,7 +421,7 @@ export class LedgerService {
    * history log is immutable, so existing log entries are left as they are.
    */
   async restoreBackup(data: FullExport): Promise<void> {
-    const current = await this.store.exportAll();
+    const current = await this.store.exportAll(true);
     const puts: WriteOp[] = [];
     const deletes: WriteOp[] = [];
     for (const name of COLLECTION_NAMES) {
@@ -437,7 +437,7 @@ export class LedgerService {
       for (const id of stored.keys()) deletes.push({ kind: 'delete', collection: name, id });
     }
     const note = this.log('data.restore', `Restored a backup (${data.transactions.length} transactions, ${data.accounts.length} accounts)`);
-    await this.store.commit([...puts, ...deletes, note]);
+    await this.store.replace([...puts, note], deletes);
   }
 
   async resetAll(): Promise<void> {

@@ -69,7 +69,7 @@ test.describe('insights', () => {
     await page.goto('./#/analytics');
     await page.locator('#an-bycat-title').scrollIntoViewIfNeeded();
     await page.locator('section', { has: page.locator('#an-bycat-title') }).getByRole('button').first().click();
-    await expect(page).toHaveURL(/transactions\?category=/);
+    await expect(page).toHaveURL(/transactions\?.*category=/);
   });
 
   test('no insights page scrolls sideways', async ({ page }) => {

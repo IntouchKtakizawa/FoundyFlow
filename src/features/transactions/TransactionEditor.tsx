@@ -123,7 +123,10 @@ function EditorForm({ transaction, draft, onClose }: { transaction?: Transaction
   };
 
   useEffect(() => {
-    setTimeout(() => amountRef.current?.focus(), 30);
+    setTimeout(() => {
+      // Never pull focus out of a field the user has already moved to.
+      if (!document.activeElement?.matches('input, select, textarea')) amountRef.current?.focus();
+    }, 30);
   }, []);
 
   const currency = currencyOf(f.accountId);
@@ -272,7 +275,8 @@ function EditorForm({ transaction, draft, onClose }: { transaction?: Transaction
       setCategoryTouched(false);
     }
     const account = accountsById.get(r.accountId);
-    if (!accountTouched && account && !account.archived) set('accountId', account.id);
+    // A typed amount must never change currency because of a chip.
+    if (!accountTouched && account && !account.archived && (!f.amount.trim() || account.currency === currency)) set('accountId', account.id);
   };
 
   const applyTemplate = (t: Template) => {
@@ -290,6 +294,9 @@ function EditorForm({ transaction, draft, onClose }: { transaction?: Transaction
       refundOf: '',
     }));
     setCategoryTouched(!!d.categoryId);
+    if (d.accountId) setAccountTouched(true);
+    // A template is a different entry from the scheduled one being recorded.
+    setLink({ recurringId: undefined, recurringDate: undefined });
     setConfirmDuplicate(false);
     setStatus(d.accountId ? `Applied “${t.name}”.` : `Applied “${t.name}”. Its account is no longer available, so check the account and amount.`);
     amountRef.current?.focus();
