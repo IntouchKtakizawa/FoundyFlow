@@ -30,7 +30,7 @@ async function device(name: string, googleSub: string): Promise<{ store: CloudSt
   return { store, db, svc: new LedgerService(store) };
 }
 
-async function until(pred: () => boolean, ms = 10_000) {
+async function until(pred: () => boolean, ms = Number(process.env.SYNC_WAIT_MS ?? 10_000)) {
   const end = Date.now() + ms;
   while (!pred()) {
     if (Date.now() > end) throw new Error('Timed out waiting for sync');
@@ -91,6 +91,56 @@ describe('cross-device sync', () => {
     await until(() => b.store.getSyncState().conflicts.length === 1);
     await until(() => b.store.getSnapshot().transactions.find((x) => x.id === t.id)?.amountMinor === 2_000);
     expect(a.store.getSnapshot().transactions.find((x) => x.id === t.id)?.amountMinor).toBe(2_000);
+  });
+
+  it('goals and templates sync both ways; a stale goal edit is a conflict that can be re-applied', async () => {
+    const a = await device('phone-goals', 'google-user-5');
+    const b = await device('computer-goals', 'google-user-5');
+    await until(() => a.store.getSnapshot().ready && b.store.getSnapshot().ready);
+    const goal = await a.svc.saveGoal({ name: 'Laptop', currency: 'THB', targetMinor: 45_000_00 });
+    const tpl = await b.svc.saveTemplate({ name: 'BTS', type: 'expense', accountId: 'acc1', amountMinor: 47_00 });
+    await until(() => b.store.getSnapshot().goals.some((g) => g.id === goal.id));
+    await until(() => a.store.getSnapshot().templates.some((x) => x.id === tpl.id));
+
+    await disableNetwork(b.db);
+    await a.svc.contributeToGoal(goal, 1_000_00);
+    await until(() => a.store.getSyncState().status === 'synced');
+    await b.svc.contributeToGoal(goal, 500_00); // offline, based on rev 1
+    await enableNetwork(b.db);
+    await until(() => b.store.getSyncState().conflicts.length === 1);
+    await until(() => b.store.getSnapshot().goals[0]?.savedMinor === 1_000_00);
+
+    const conflict = b.store.getSyncState().conflicts[0]!;
+    await b.svc.reapplyConflict(conflict, b.store.getSnapshot().goals[0]);
+    await until(() => a.store.getSnapshot().goals[0]?.savedMinor === 500_00);
+    expect(b.store.getSyncState().conflicts).toHaveLength(0);
+
+    await b.svc.deleteTemplate(tpl);
+    await until(() => a.store.getSnapshot().templates.length === 0);
+  });
+
+  it('restores a backup over newer cloud data without rejected writes, then deletes everything', async () => {
+    const a = await device('phone-restore', 'google-user-6');
+    await until(() => a.store.getSnapshot().ready);
+    await a.svc.ensureSeeded();
+    await until(() => !!a.store.getSnapshot().settings);
+    const goal = await a.svc.saveGoal({ name: 'Trip', currency: 'THB', targetMinor: 100_00 });
+    await until(() => a.store.getSyncState().status === 'synced');
+    const backup = await a.store.exportAll();
+
+    await until(() => a.store.getSnapshot().goals.length === 1);
+    await a.svc.contributeToGoal(goal, 50_00); // stored rev is now ahead of the backup
+    const extra = await a.svc.saveGoal({ name: 'Extra', currency: 'THB', targetMinor: 100_00 });
+    await until(() => a.store.getSyncState().status === 'synced');
+    await a.svc.restoreBackup(backup);
+    await until(() => a.store.getSyncState().pendingWrites === 0 && a.store.getSnapshot().goals.length === 1);
+    expect(a.store.getSyncState().conflicts).toEqual([]);
+    expect(a.store.getSnapshot().goals[0]).toMatchObject({ id: goal.id, savedMinor: 0 });
+    expect(a.store.getSnapshot().goals.some((g) => g.id === extra.id)).toBe(false);
+
+    await a.svc.resetAll();
+    const left = await a.store.exportAll();
+    expect(Object.values(left).flat()).toHaveLength(0);
   });
 
   it('retried writes with the same id never duplicate records', async () => {

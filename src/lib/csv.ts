@@ -4,6 +4,7 @@ import { TRANSACTION_TYPES, safeParseEntity } from '../types/schemas';
 import { hash53 } from './id';
 import { dayKey, fromLocalInputValue, toLocalInputValue } from './dates';
 import { minorToDecimalString, parseMoney } from './money';
+import { normaliseMerchant } from '../domain/analytics';
 
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -89,7 +90,8 @@ export function transactionsToCsv(
 // ------------------------------------------------------------------ Import
 export interface ImportRow {
   line: number;
-  status: 'ok' | 'duplicate' | 'error';
+  /** `possible` looks like an entry already in the ledger; it is imported only if the user includes it. */
+  status: 'ok' | 'possible' | 'duplicate' | 'error';
   messages: string[];
   tx?: Transaction;
 }
@@ -98,6 +100,7 @@ export interface ImportPreview {
   rows: ImportRow[];
   ok: Transaction[];
   duplicates: number;
+  possible: number;
   errors: number;
   missingColumns: string[];
 }
@@ -141,6 +144,18 @@ function parseDateCell(date: string, time: string, timeZone: string): string | n
   return fromLocalInputValue(`${ymd}T${hhmm}`, timeZone);
 }
 
+/** Same shop under slightly different names ("SUKIYA" / "Sukiya Siam Square"). A blank name cannot rule it out. */
+export function similarMerchant(a: string | undefined, b: string | undefined): boolean {
+  const norm = (s: string | undefined) => normaliseMerchant(s).replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+  const x = norm(a);
+  const y = norm(b);
+  if (!x || !y || x === y) return true;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  if (short.length >= 3 && long.includes(short)) return true;
+  const words = new Set(x.split(' ').filter((w) => w.length >= 4 && !/^\d+$/.test(w)));
+  return y.split(' ').some((w) => words.has(w));
+}
+
 /**
  * Stable id for an imported row. `occurrence` is the row's position among identical rows in the same
  * file (0, 1, …): two genuine identical purchases in one statement (a BTS round trip) stay separate,
@@ -168,7 +183,7 @@ export function previewImport(
   const table = parseCsv(text);
   const header = (table[0] ?? []).map((h) => HEADER_ALIASES[h.trim().toLowerCase()] ?? h.trim().toLowerCase());
   const missingColumns = ['date', 'amount'].filter((c) => !header.includes(c));
-  const preview: ImportPreview = { rows: [], ok: [], duplicates: 0, errors: 0, missingColumns };
+  const preview: ImportPreview = { rows: [], ok: [], duplicates: 0, possible: 0, errors: 0, missingColumns };
   if (missingColumns.length) return preview;
   const col = (row: string[], name: string) => {
     const i = header.indexOf(name);
@@ -180,6 +195,15 @@ export function previewImport(
   const seenFingerprints = new Set(ctx.existing.map((t) => t.importFingerprint).filter(Boolean) as string[]);
   const existingIds = new Set(ctx.existing.map((t) => t.id));
   const nowIso = new Date().toISOString();
+  // Entries typed by hand carry no fingerprint. Each can explain only one row of the file.
+  const manualKey = (t: Pick<Transaction, 'accountId' | 'type' | 'amountMinor' | 'toAccountId' | 'occurredAt'>) =>
+    [dayKey(t.occurredAt, ctx.timeZone), t.accountId, t.type, t.amountMinor, t.toAccountId ?? ''].join('|');
+  const manual = new Map<string, Transaction[]>();
+  for (const t of ctx.existing) {
+    if (t.importFingerprint) continue;
+    const k = manualKey(t);
+    manual.set(k, [...(manual.get(k) ?? []), t]);
+  }
   const occurrences = new Map<string, number>();
 
   table.slice(1).forEach((row, idx) => {
@@ -191,6 +215,8 @@ export function previewImport(
     const occurredAt = parseDateCell(col(row, 'date'), col(row, 'time'), ctx.timeZone);
     if (!occurredAt) messages.push('Date must be YYYY-MM-DD or DD/MM/YYYY');
     const currency = account?.currency ?? 'THB';
+    const rowCurrency = col(row, 'currency').toUpperCase();
+    if (account && rowCurrency && rowCurrency !== currency) messages.push(`Row is in ${rowCurrency} but “${account.name}” is in ${currency}`);
     const parsed = parseMoney(col(row, 'amount'), currency, { allowNegative: true });
     let type = col(row, 'type').toLowerCase() as TransactionType | '';
     let amountMinor = 0;
@@ -239,7 +265,8 @@ export function previewImport(
     occurrences.set(baseKey, occurrence + 1);
     const fp = importFingerprint(fields, occurrence);
     const id = `imp-${fp}`;
-    if (seenFingerprints.has(fp) || existingIds.has(id)) {
+    // The id column of our own export identifies a record that is still here.
+    if (seenFingerprints.has(fp) || existingIds.has(id) || existingIds.has(col(row, 'id'))) {
       preview.rows.push({ line, status: 'duplicate', messages: ['Already imported (identical row)'] });
       preview.duplicates++;
       return;
@@ -273,6 +300,15 @@ export function previewImport(
     }
     seenFingerprints.add(fp);
     if (occurrence > 0) messages.push('Identical to an earlier row in this file; imported as a separate transaction');
+    const candidates = manual.get(manualKey(r.value));
+    const match = candidates?.findIndex((t) => similarMerchant(t.merchant || t.description, merchant || description)) ?? -1;
+    if (candidates && match >= 0) {
+      const [found] = candidates.splice(match, 1);
+      messages.push(`Looks like “${found!.merchant || found!.description || found!.type}”, already entered on this date`);
+      preview.rows.push({ line, status: 'possible', messages, tx: r.value });
+      preview.possible++;
+      return;
+    }
     preview.rows.push({ line, status: 'ok', messages, tx: r.value });
     preview.ok.push(r.value);
   });

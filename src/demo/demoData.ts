@@ -112,6 +112,25 @@ export async function seedDemo(service: LedgerService, timeZone = 'Asia/Bangkok'
     budget('demo-bud-shop', 'Shopping', 2_000_00, 'cat-shopping'),
   ];
 
+  const goal = (id: string, name: string, targetMinor: number, savedMinor: number, monthsAhead?: number, notes?: string) =>
+    parseEntity('goals', {
+      id, name, currency: 'THB', targetMinor, savedMinor, targetDate: monthsAhead ? addMonths(today, monthsAhead, 1) : undefined, notes,
+      archived: false, createdAt: nowIso, updatedAt: nowIso, rev: 1,
+    });
+  const goals = [
+    goal('demo-goal-emergency', 'Emergency fund', 90_000_00, 42_000_00, 12, 'Three months of living costs'),
+    goal('demo-goal-laptop', 'New laptop', 45_000_00, 31_500_00, 5),
+    goal('demo-goal-trip', 'Trip to Japan', 60_000_00, 9_000_00),
+  ];
+
+  const template = (id: string, name: string, type: 'expense' | 'income' | 'transfer', fields: Record<string, unknown>) =>
+    parseEntity('templates', { id, name, type, createdAt: nowIso, updatedAt: nowIso, rev: 1, ...fields });
+  const templates = [
+    template('demo-tpl-bts', 'BTS to campus', 'expense', { amountMinor: 47_00, accountId: 'demo-truemoney', categoryId: 'cat-transport', merchant: 'BTS Skytrain' }),
+    template('demo-tpl-lunch', 'Lunch', 'expense', { accountId: 'demo-cash', categoryId: 'cat-food', merchant: 'Sukiya' }),
+    template('demo-tpl-topup', 'E-wallet top-up', 'transfer', { amountMinor: 500_00, accountId: 'demo-scb', toAccountId: 'demo-truemoney' }),
+  ];
+
   const ops: WriteOp[] = [
     { kind: 'put', collection: 'settings', value: parseEntity('settings', settings) },
     ...categories.map((v) => ({ kind: 'put' as const, collection: 'categories' as const, value: v })),
@@ -120,6 +139,8 @@ export async function seedDemo(service: LedgerService, timeZone = 'Asia/Bangkok'
     ...txs.map((v) => ({ kind: 'put' as const, collection: 'transactions' as const, value: v })),
     ...recurring.map((v) => ({ kind: 'put' as const, collection: 'recurring' as const, value: v })),
     ...budgets.map((v) => ({ kind: 'put' as const, collection: 'budgets' as const, value: v })),
+    ...goals.map((v) => ({ kind: 'put' as const, collection: 'goals' as const, value: v })),
+    ...templates.map((v) => ({ kind: 'put' as const, collection: 'templates' as const, value: v })),
   ];
   await service.store.commit(ops);
   // Reconcile the savings account so the history has a matched reconciliation.
