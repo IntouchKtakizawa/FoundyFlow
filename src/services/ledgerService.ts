@@ -22,7 +22,7 @@ import {
   parseEntity,
 } from '../types/schemas';
 import { newId } from '../lib/id';
-import { defaultCategoryRecords, defaultRuleRecords, defaultSettings } from '../domain/defaults';
+import { CHORE_CATEGORY_ID, defaultCategoryRecords, defaultRuleRecords, defaultSettings } from '../domain/defaults';
 import { reconcile } from '../domain/reconciliation';
 import type { Finding } from '../domain/audit';
 
@@ -89,17 +89,23 @@ export class LedgerService {
   }
 
   // -------------------------------------------------------------- seeding
-  /** Write default settings, categories and rules if this store has none. Idempotent. */
+  /** Seed new stores and add the Chore category to existing stores. */
   async ensureSeeded(): Promise<void> {
     const snap = this.store.getSnapshot();
-    if (!snap.ready || snap.settings) return;
+    if (!snap.ready) return;
     const t = now();
-    const ops: WriteOp[] = [this.put('settings', defaultSettings(t), null)];
     const haveCats = new Set(snap.categories.map((c) => c.id));
-    for (const c of defaultCategoryRecords(t)) if (!haveCats.has(c.id)) ops.push(this.put('categories', c));
-    const haveRules = new Set(snap.rules.map((r) => r.id));
-    for (const r of defaultRuleRecords(t)) if (!haveRules.has(r.id)) ops.push(this.put('rules', r));
-    await this.store.commit(ops);
+    const ops: WriteOp[] = [];
+    for (const category of defaultCategoryRecords(t)) {
+      if (snap.settings && category.id !== CHORE_CATEGORY_ID) continue;
+      if (!haveCats.has(category.id)) ops.push(this.put('categories', category, null));
+    }
+    if (!snap.settings) {
+      ops.push(this.put('settings', defaultSettings(t), null));
+      const haveRules = new Set(snap.rules.map((r) => r.id));
+      for (const r of defaultRuleRecords(t)) if (!haveRules.has(r.id)) ops.push(this.put('rules', r));
+    }
+    if (ops.length) await this.store.commit(ops);
   }
 
   async updateSettings(before: Settings, patch: Partial<Omit<Settings, 'id' | 'rev' | 'updatedAt'>>): Promise<void> {
