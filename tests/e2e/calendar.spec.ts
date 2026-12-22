@@ -39,10 +39,10 @@ test.describe('overview calendar', () => {
 
     const calendar = page.locator('#ov-calendar');
     await expect(calendar).toBeVisible();
-    // The calendar sits above the statistics.
+    // The balance hero leads the overview, with the calendar below it.
     const calBox = (await calendar.boundingBox())!;
     const statBox = (await page.locator('.card', { hasText: 'Total balance' }).first().boundingBox())!;
-    expect(calBox.y).toBeLessThan(statBox.y);
+    expect(statBox.y).toBeLessThan(calBox.y);
     await expect(dayCell(page, today)).toHaveAttribute('aria-current', 'date');
 
     // Today: empty state, then add income with today's date preselected.
