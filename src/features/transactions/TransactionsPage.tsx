@@ -100,6 +100,7 @@ export default function TransactionsPage() {
   const byId = useMemo(() => new Map(snap.transactions.map((t) => [t.id, t])), [snap.transactions]);
   const currencyOf = (id: string) => accountsById.get(id)?.currency ?? settings.currency;
 
+  const categoryOf = (t: Transaction) => (t.type === 'refund' ? refundCategory(t, byId) : t.categoryId);
   const key = (t: Transaction): string | number => {
     switch (sort.key) {
       case 'amount':
@@ -107,7 +108,7 @@ export default function TransactionsPage() {
       case 'title':
         return txTitle(t, accountsById).toLowerCase();
       case 'category':
-        return (t.categoryId ? categoriesById.get(t.categoryId)?.name : '') ?? '';
+        return categoriesById.get(categoryOf(t) ?? '')?.name ?? '';
       case 'account':
         return accountsById.get(t.accountId)?.name ?? '';
       default:
@@ -270,7 +271,7 @@ export default function TransactionsPage() {
                     {day.txs.map((t) => (
                       <TxListItem
                         key={t.id}
-                        tx={t}
+                        tx={{ ...t, categoryId: categoryOf(t) }}
                         accounts={accountsById}
                         categories={categoriesById}
                         hideDate={grouped}
@@ -319,7 +320,7 @@ export default function TransactionsPage() {
                 <tbody>
                   {days.flatMap((day) =>
                     day.txs.map((t, i) => {
-                      const catId = t.type === 'refund' ? refundCategory(t, byId) : t.categoryId;
+                      const catId = categoryOf(t);
                       const cat = catId ? categoriesById.get(catId) : undefined;
                       const title = txTitle(t, accountsById);
                       const first = grouped && i === 0;

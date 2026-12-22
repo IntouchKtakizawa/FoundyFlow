@@ -48,6 +48,9 @@ describe('transaction filters', () => {
     ];
     expect(ids(filterTransactions(drill, filters('category=c1&type=expense,refund&currency=THB'), opts))).toEqual(['exp', 'inherit']);
     expect(ids(filterTransactions(drill, filters('category=__none__&type=expense,refund&currency=THB'), opts))).toEqual(['loose']);
+    // A month drill into an income category keeps its income.
+    const salary = [tx({ id: 'pay', type: 'income', categoryId: 'salary' })];
+    expect(ids(filterTransactions(salary, filters('category=salary&type=income,expense,refund'), opts))).toEqual(['pay']);
   });
 
   it('compares amounts in each account currency', () => {

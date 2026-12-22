@@ -92,7 +92,9 @@ function EditorForm({ transaction, draft, onClose }: { transaction?: Transaction
   const [busy, setBusy] = useState(false);
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
   const [categoryTouched, setCategoryTouched] = useState(!!(transaction?.categoryId ?? draft?.categoryId));
-  const [accountTouched, setAccountTouched] = useState(false);
+  const [accountTouched, setAccountTouched] = useState(!!draft?.accountId);
+  // Category set by the last recent-merchant chip, so another chip can take it back.
+  const chipCategory = useRef('');
   // Schedule link of the entry being confirmed; only the first save carries it.
   const [link, setLink] = useState({ recurringId: draft?.recurringId, recurringDate: draft?.recurringDate });
   const [status, setStatus] = useState('');
@@ -115,6 +117,7 @@ function EditorForm({ transaction, draft, onClose }: { transaction?: Transaction
     set('type', t);
   };
   const chooseCategory = (id: string) => {
+    chipCategory.current = '';
     setCategoryTouched(true);
     set('categoryId', id);
   };
@@ -261,7 +264,13 @@ function EditorForm({ transaction, draft, onClose }: { transaction?: Transaction
   const applyRecent = (r: RecentMerchant) => {
     set('merchant', r.merchant);
     const category = r.categoryId ? categoriesById.get(r.categoryId) : undefined;
-    if (category && !category.archived && category.kind === kind) chooseCategory(category.id);
+    if (category && !category.archived && category.kind === kind) {
+      chooseCategory(category.id);
+      chipCategory.current = category.id;
+    } else if (chipCategory.current && f.categoryId === chipCategory.current) {
+      set('categoryId', '');
+      setCategoryTouched(false);
+    }
     const account = accountsById.get(r.accountId);
     if (!accountTouched && account && !account.archived) set('accountId', account.id);
   };
@@ -292,6 +301,8 @@ function EditorForm({ transaction, draft, onClose }: { transaction?: Transaction
     const amt = f.amount.trim() ? parseMoney(f.amount, currency) : null;
     if (amt && !amt.ok) return setTemplateError(amt.error);
     if (!f.accountId) return setTemplateError('Choose an account');
+    if (savingRef.current) return;
+    savingRef.current = true;
     try {
       await service.saveTemplate({
         name,
@@ -308,6 +319,8 @@ function EditorForm({ transaction, draft, onClose }: { transaction?: Transaction
       setStatus(`Template “${name}” saved.`);
     } catch (e) {
       setTemplateError(e instanceof Error ? e.message : 'Could not save the template.');
+    } finally {
+      savingRef.current = false;
     }
   };
 

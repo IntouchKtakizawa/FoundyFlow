@@ -1,4 +1,5 @@
 import { Copy, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { refundCategory } from '../../domain/analytics';
 import { useDerived, useLedger } from '../../app/StoreContext';
 import { useFormat } from '../../hooks/useFormat';
 import { Modal } from '../../components/Modal';
@@ -32,6 +33,7 @@ export function TransactionDetail({
   const original = tx.refundOf ? snap.transactions.find((t) => t.id === tx.refundOf) : undefined;
   const refunds = snap.transactions.filter((t) => t.refundOf === tx.id);
   const history = snap.auditLog.filter((l) => l.entityId === tx.id);
+  const categoryId = tx.type === 'refund' ? refundCategory(tx, new Map(snap.transactions.map((t) => [t.id, t]))) : tx.categoryId;
   const rows: [string, React.ReactNode][] = [
     ['Type', TYPE_LABELS[tx.type]],
     ['Amount', <TxAmount key="a" tx={tx} account={account} />],
@@ -39,7 +41,7 @@ export function TransactionDetail({
     [tx.type === 'transfer' ? 'From' : 'Account', account?.name ?? 'Unknown account'],
     ...(tx.type === 'transfer' ? ([['To', to?.name ?? 'Unknown account']] as [string, React.ReactNode][]) : []),
     ...(tx.toAmountMinor !== undefined && to ? ([['Received', fmt.money(tx.toAmountMinor, to.currency)]] as [string, React.ReactNode][]) : []),
-    ...(tx.type !== 'transfer' && tx.type !== 'adjustment' ? ([['Category', tx.categoryId ? (categoriesById.get(tx.categoryId)?.name ?? 'Deleted category') : 'Uncategorised']] as [string, React.ReactNode][]) : []),
+    ...(tx.type !== 'transfer' && tx.type !== 'adjustment' ? ([['Category', categoryId ? (categoriesById.get(categoryId)?.name ?? 'Deleted category') : 'Uncategorised']] as [string, React.ReactNode][]) : []),
     ...(tx.merchant ? ([[tx.type === 'income' ? 'Source' : 'Merchant', tx.merchant]] as [string, React.ReactNode][]) : []),
     ...(tx.description ? ([['Description', tx.description]] as [string, React.ReactNode][]) : []),
     ...(tx.notes ? ([['Notes', <span key="n" className="whitespace-pre-wrap">{tx.notes}</span>]] as [string, React.ReactNode][]) : []),
