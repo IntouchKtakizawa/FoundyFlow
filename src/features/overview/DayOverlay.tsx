@@ -4,7 +4,7 @@
  * A centred dialog on larger screens, a bottom sheet on phones.
  */
 import { useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useEditor } from '../../app/AppContexts';
 import { useDerived, useLedger, useSettings } from '../../app/StoreContext';
 import { useFormat } from '../../hooks/useFormat';
@@ -78,15 +78,15 @@ export function DayOverlay({ day, onClose, onNavigate }: { day: string | null; o
                 <ChevronLeft className="size-4" />
               </IconButton>
               <dl className="grid flex-1 grid-cols-3 gap-2 text-center" aria-label="Day totals">
-                <div className="rounded-[3px] bg-surface-2 px-2 py-2">
+                <div className="rounded-[10px] bg-surface-2 px-2 py-2">
                   <dt className="text-[0.6875rem] text-muted">Income</dt>
                   <dd className={cx('tnum text-sm font-semibold sm:text-base', data.summary.incomeMinor > 0 && 'text-ok')} data-testid="day-income">{fmt.money(data.summary.incomeMinor, cur)}</dd>
                 </div>
-                <div className="rounded-[3px] bg-surface-2 px-2 py-2">
+                <div className="rounded-[10px] bg-surface-2 px-2 py-2">
                   <dt className="text-[0.6875rem] text-muted">Expenses</dt>
                   <dd className="tnum text-sm font-semibold sm:text-base" data-testid="day-expenses">{fmt.money(data.summary.netSpendingMinor, cur)}</dd>
                 </div>
-                <div className="rounded-[3px] bg-surface-2 px-2 py-2">
+                <div className="rounded-[10px] bg-surface-2 px-2 py-2">
                   <dt className="text-[0.6875rem] text-muted">Net cash flow</dt>
                   <dd className={cx('tnum text-sm font-semibold sm:text-base', net < 0 ? 'text-bad' : net > 0 ? 'text-ok' : '')} data-testid="day-net">
                     {fmt.money(net, cur, { sign: true })}
@@ -113,7 +113,7 @@ export function DayOverlay({ day, onClose, onNavigate }: { day: string | null; o
             )}
 
             {deleted && deleted.day === day && (
-              <div role="status" className="flex items-center justify-between gap-2 rounded-[3px] bg-surface-2 px-3 py-2 text-sm">
+              <div role="status" className="flex items-center justify-between gap-2 rounded-[10px] bg-surface-2 px-3 py-2 text-sm">
                 <span>{deleted.txs.length === 1 ? 'Transaction deleted.' : `${deleted.txs.length} transactions deleted.`}</span>
                 <Button
                   size="sm"
@@ -133,7 +133,7 @@ export function DayOverlay({ day, onClose, onNavigate }: { day: string | null; o
                 {data.txs.length ? `${data.txs.length} transaction${data.txs.length === 1 ? '' : 's'}` : 'Transactions'}
               </h3>
               {data.txs.length ? (
-                <ul className="divide-y divide-rule rounded-[3px] border border-rule">
+                <ul className="divide-y divide-rule rounded-[10px] border border-rule">
                   {data.txs.map((t) => {
                     const account = accountsById.get(t.accountId);
                     const cat = t.categoryId ? categoriesById.get(t.categoryId) : undefined;
@@ -143,7 +143,7 @@ export function DayOverlay({ day, onClose, onNavigate }: { day: string | null; o
                         : (cat?.name ?? (t.type === 'refund' ? 'Refund' : 'Uncategorised'));
                     const title = txTitle(t, accountsById);
                     return (
-                      <li key={t.id} className="flex items-center gap-3 px-3 py-2.5">
+                      <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
                         <TypeIcon type={t.type} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{title}</span>
@@ -153,9 +153,19 @@ export function DayOverlay({ day, onClose, onNavigate }: { day: string | null; o
                           {t.description && t.description !== title && <span className="mt-0.5 block truncate text-xs">{t.description}</span>}
                         </span>
                         <TxAmount tx={t} account={account} />
-                        <span className="flex shrink-0 items-center">
+                        <span className="flex shrink-0 items-center max-sm:basis-full max-sm:justify-end">
                           <IconButton label={`Edit ${title}`} onClick={() => editor.open({ transaction: t })}>
                             <Pencil className="size-3.5" />
+                          </IconButton>
+                          <IconButton
+                            label={`Duplicate ${title}`}
+                            onClick={() =>
+                              editor.open({
+                                draft: { ...t, id: undefined, occurredAt: defaultInstantOnDay(day, tz), importFingerprint: undefined, recurringId: undefined, recurringDate: undefined },
+                              })
+                            }
+                          >
+                            <Copy className="size-3.5" />
                           </IconButton>
                           <IconButton label={`Delete ${title}`} className="hover:!text-bad" onClick={() => setConfirmDelete([t])}>
                             <Trash2 className="size-3.5" />
@@ -166,7 +176,7 @@ export function DayOverlay({ day, onClose, onNavigate }: { day: string | null; o
                   })}
                 </ul>
               ) : (
-                <div className="flex flex-col items-center rounded-[3px] border border-dashed border-rule px-4 py-8 text-center">
+                <div className="flex flex-col items-center rounded-[10px] border border-dashed border-rule px-4 py-8 text-center">
                   <CalendarDays className="size-7 text-muted" aria-hidden />
                   <p className="mt-2 text-sm font-medium">No transactions on this day</p>
                   <p className="mt-0.5 text-xs text-muted">Anything you add here is dated {fmt.dayKey(day)}.</p>

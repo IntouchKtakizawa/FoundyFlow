@@ -9,11 +9,13 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLedger, useSettings } from '../../app/StoreContext';
 import { useFormat } from '../../hooks/useFormat';
 import { Button, IconButton, cx } from '../../components/ui';
-import { buildMonthCalendar, longDayLabel, monthSummary, monthTitle, shiftMonth } from '../../domain/calendar';
+import { buildMonthCalendar, longDayLabel, monthSummary, monthTitle, shiftMonth, spendingHeat } from '../../domain/calendar';
 import { addDays, dayKey, parseDayKey } from '../../lib/dates';
 import { currencyExponent } from '../../lib/money';
 import { DayOverlay } from './DayOverlay';
 
+// Orange tints by spending level. Kept light enough that green and muted text stay AA.
+const HEAT = ['', 'bg-orange/[0.07]', 'bg-orange/[0.13]', 'bg-orange/[0.2]', 'bg-orange/[0.28]'];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export function OverviewCalendar() {
   const snap = useLedger();
@@ -32,6 +34,7 @@ export function OverviewCalendar() {
     () => buildMonthCalendar(snap.transactions, snap.accounts, { month, currency: cur, timeZone: tz, today }),
     [snap.transactions, snap.accounts, month, cur, tz, today],
   );
+  const heat = useMemo(() => spendingHeat(weeks.flat()), [weeks]);
   const totals = useMemo(() => monthSummary(snap.transactions, snap.accounts, month, cur, tz), [snap.transactions, snap.accounts, month, cur, tz]);
 
   // Compact numbers without the currency symbol keep cells readable on phones;
@@ -82,7 +85,7 @@ export function OverviewCalendar() {
 
   const net = totals.netCashFlowMinor;
   return (
-    <section aria-labelledby="ov-cal-title" className="card mb-4 animate-enter" id="ov-calendar">
+    <section aria-labelledby="ov-cal-title" className="card animate-enter" id="ov-calendar">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 id="ov-cal-title" className="text-lg font-semibold" aria-live="polite">
@@ -126,7 +129,10 @@ export function OverviewCalendar() {
             </span>
           ))}
         </div>
-        <div ref={gridRef} className="grid grid-cols-7 gap-1" onKeyDown={onKeyDown}>
+        <p id="ov-cal-keys" className="sr-only">
+          Arrow keys move between days, Home and End go to the start and end of the week, Page Up and Page Down change month, Enter opens the day.
+        </p>
+        <div ref={gridRef} role="group" aria-label={`Days of ${monthTitle(month)}`} aria-describedby="ov-cal-keys" className="grid grid-cols-7 gap-1" onKeyDown={onKeyDown}>
           {weeks.flat().map((d) => {
             const isSel = d.key === selected;
             const hasIn = d.flows.incomeMinor > 0;
@@ -147,10 +153,12 @@ export function OverviewCalendar() {
                 aria-label={parts.join(', ')}
                 aria-current={d.isToday ? 'date' : undefined}
                 aria-pressed={isSel}
+                data-heat={heat.get(d.key) ?? 0}
                 onClick={() => selectDay(d.key, true)}
                 className={cx(
-                  'cal-day group relative flex min-h-14 min-w-0 flex-col items-stretch rounded-[3px] border px-1 pb-1 pt-1 text-left sm:min-h-[4.25rem] sm:px-1.5',
-                  isSel ? 'border-blue bg-wash' : 'border-transparent hover:border-rule hover:bg-surface-2',
+                  'cal-day group relative flex min-h-14 min-w-0 flex-col items-stretch rounded-[10px] border px-1 pb-1 pt-1 text-left transition-colors sm:min-h-[4.5rem] sm:px-1.5',
+                  isSel ? 'border-orange-text ring-1 ring-orange-text' : 'border-transparent hover:border-rule-strong',
+                  HEAT[heat.get(d.key) ?? 0],
                   !d.inMonth && 'opacity-45',
                 )}
               >
@@ -158,7 +166,7 @@ export function OverviewCalendar() {
                   <span
                     className={cx(
                       'tnum flex size-6 items-center justify-center rounded-full text-xs',
-                      d.isToday ? 'bg-orange font-semibold text-[#201f22]' : isSel ? 'font-semibold text-blue' : 'text-ink',
+                      d.isToday ? 'bg-orange font-semibold text-[#201f22]' : isSel ? 'font-semibold text-ink' : 'text-ink',
                     )}
                   >
                     {d.day}
@@ -174,7 +182,7 @@ export function OverviewCalendar() {
                 <span className="tnum mt-auto block min-w-0 space-y-px text-[0.625rem] leading-tight sm:text-[0.6875rem]" aria-hidden>
                   {hasIn && <span className="block truncate text-ok">+{compact(d.flows.incomeMinor)}</span>}
                   {hasOut && (
-                    <span className="block truncate text-muted">
+                    <span className="block truncate text-ink">
                       {d.flows.netSpendingMinor > 0 ? '−' : '+'}
                       {compact(d.flows.netSpendingMinor)}
                     </span>
@@ -191,6 +199,13 @@ export function OverviewCalendar() {
           <span className="text-ok">+ Income</span>
           <span>− Expenses</span>
           <span>Amounts in {cur}</span>
+          <span className="ml-auto inline-flex items-center gap-1">
+            Spending: less
+            {HEAT.slice(1).map((h) => (
+              <span key={h} className={cx('size-3 rounded-[4px] border border-rule', h)} aria-hidden />
+            ))}
+            more
+          </span>
         </p>
       </div>
 
