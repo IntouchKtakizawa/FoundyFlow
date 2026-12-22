@@ -85,19 +85,23 @@ export default function ReportsPage() {
           </>
         }
       />
-      <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-        <div className="no-print space-y-4">
-          <nav aria-label="Report types" className="card overflow-hidden">
-            <ul className="divide-y divide-rule">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <div className="no-print min-w-0 space-y-4">
+          <nav aria-label="Report types" className="lg:rounded-2xl lg:border lg:border-rule lg:bg-surface lg:p-1.5">
+            {/* Wrapping chips on phones and tablets, a list beside the report on desktop. */}
+            <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-0.5">
               {REPORT_TYPES.map((t) => (
                 <li key={t}>
                   <button
                     type="button"
                     onClick={() => setType(t)}
                     aria-current={t === type ? 'true' : undefined}
-                    className={cx('flex w-full items-start gap-2 px-3 py-2.5 text-left text-sm hover:bg-surface-2', t === type && 'bg-wash font-medium text-blue')}
+                    className={cx(
+                      'flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-sm transition-colors max-lg:border max-lg:border-rule max-lg:bg-surface',
+                      t === type ? 'bg-wash font-semibold text-ink max-lg:!border-orange-text max-lg:!bg-wash' : 'hover:bg-surface-2',
+                    )}
                   >
-                    <FileText className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <FileText className={cx('size-4 shrink-0', t === type ? 'text-orange-text' : 'text-muted')} aria-hidden />
                     <span>{REPORT_LABELS[t]}</span>
                   </button>
                 </li>
@@ -177,7 +181,7 @@ function ReportView({ report, generatedAt }: { report: Report; generatedAt: stri
           <h2 className="mt-1 text-xl font-semibold">{report.title}</h2>
           <p className="mt-0.5 text-sm text-muted no-print">{REPORT_DESCRIPTIONS[report.type]}</p>
         </div>
-        <dl className="text-right text-xs">
+        <dl className="text-xs">
           {report.meta.map(([k, v]) => (
             <div key={k}><dt className="inline text-muted">{k}: </dt><dd className="inline font-medium">{v}</dd></div>
           ))}
@@ -186,11 +190,11 @@ function ReportView({ report, generatedAt }: { report: Report; generatedAt: stri
       </header>
 
       {report.summary && report.summary.length > 0 && (
-        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {report.summary.map(([k, v]) => (
-            <div key={k} className="rounded-[3px] border border-rule p-3">
+            <div key={k} className="min-w-0 rounded-[10px] bg-surface-2 p-3 print:border print:border-rule">
               <dt className="label">{k}</dt>
-              <dd className="tnum mt-1 text-lg font-semibold">{render(v)}</dd>
+              <dd className="tnum mt-1 text-base font-semibold [overflow-wrap:anywhere] sm:text-lg">{render(v)}</dd>
             </div>
           ))}
         </dl>
@@ -202,8 +206,8 @@ function ReportView({ report, generatedAt }: { report: Report; generatedAt: stri
           {s.rows.length === 0 ? (
             <p className="text-sm text-muted">{s.empty ?? 'Nothing to show.'}</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="table">
+            <div className="overflow-x-auto print:overflow-visible">
+              <table className="table [&_td]:!px-2 [&_th]:!px-2 print:text-xs">
                 <thead>
                   <tr>{s.columns.map((c) => <th key={c.label} className={c.numeric ? 'text-right' : undefined}>{c.label}</th>)}</tr>
                 </thead>

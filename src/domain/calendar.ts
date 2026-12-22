@@ -146,6 +146,23 @@ export function defaultInstantOnDay(key: string, timeZone: string, now: Date = n
   return zonedToUtc(year, month, day, isToday ? p.hour : 12, isToday ? p.minute : 0, 0, timeZone).toISOString();
 }
 
+export type HeatLevel = 0 | 1 | 2 | 3 | 4;
+
+/**
+ * Spending intensity per in-month day, 0 (none) to 4. Ranked against the other
+ * spending days of the same month, so one rent day does not flatten the rest.
+ */
+export function spendingHeat(days: readonly CalendarDay[]): Map<string, HeatLevel> {
+  const spent = days.filter((d) => d.inMonth && d.flows.netSpendingMinor > 0);
+  const sorted = spent.map((d) => d.flows.netSpendingMinor).sort((a, b) => a - b);
+  return new Map(
+    spent.map((d) => {
+      const rank = sorted.lastIndexOf(d.flows.netSpendingMinor) + 1;
+      return [d.key, Math.ceil((rank / sorted.length) * 4) as HeatLevel];
+    }),
+  );
+}
+
 // ------------------------------------------------------------- Labels
 const WEEKDAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

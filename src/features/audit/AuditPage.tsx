@@ -56,9 +56,9 @@ function Findings({ onReconcile }: { onReconcile: () => void }) {
     <>
       <div className="mb-4 grid grid-cols-3 gap-3">
         {(['critical', 'warning', 'info'] as Severity[]).map((s) => (
-          <div key={s} className="card p-3">
+          <div key={s} className="card min-w-0 p-3 sm:p-4">
             <p className="label">{SEV_LABEL[s]}</p>
-            <p className={cx('tnum text-2xl font-semibold', s === 'critical' && counts[s] > 0 && 'text-bad', s === 'warning' && counts[s] > 0 && 'text-warn')}>{counts[s]}</p>
+            <p className={cx('tnum text-2xl font-semibold tracking-tight', s === 'critical' && counts[s] > 0 && 'text-bad', s === 'warning' && counts[s] > 0 && 'text-warn')}>{counts[s]}</p>
           </div>
         ))}
       </div>
@@ -279,7 +279,7 @@ function Reconcile({ initialAccount }: { initialAccount: string }) {
   );
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card title="Reconcile an account" id="rc-form">
         <form className="space-y-3" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <Field label="Account" htmlFor="rc-account">
@@ -321,7 +321,7 @@ function Reconcile({ initialAccount }: { initialAccount: string }) {
             </dl>
             <p className="mt-2 text-xs text-muted">Based on {breakdown.transactionCount} transactions since {fmt.date(account.openingDate)}.</p>
             {result && result.accountId === account.id && (
-              <div className={cx('mt-4 rounded-[3px] p-3 text-sm', result.status === 'matched' ? 'bg-ok-wash text-ok' : 'bg-bad-wash text-bad')} role="status">
+              <div className={cx('mt-4 rounded-[10px] p-3 text-sm', result.status === 'matched' ? 'bg-ok-wash text-ok' : 'bg-bad-wash text-bad')} role="status">
                 {result.status === 'matched' ? (
                   <p className="flex items-center gap-2 font-medium"><CheckCircle2 className="size-4" /> Reconciled: your records match the actual balance.</p>
                 ) : (
@@ -468,13 +468,13 @@ function History() {
                     {e.before && (
                       <div>
                         <p className="label mb-1">Before</p>
-                        <pre className="max-h-64 overflow-auto rounded-[3px] bg-surface-2 p-2 text-xs">{pretty(e.before)}</pre>
+                        <pre className="max-h-64 overflow-auto rounded-[10px] bg-surface-2 p-2 text-xs">{pretty(e.before)}</pre>
                       </div>
                     )}
                     {e.after && (
                       <div>
                         <p className="label mb-1">After</p>
-                        <pre className="max-h-64 overflow-auto rounded-[3px] bg-surface-2 p-2 text-xs">{pretty(e.after)}</pre>
+                        <pre className="max-h-64 overflow-auto rounded-[10px] bg-surface-2 p-2 text-xs">{pretty(e.after)}</pre>
                       </div>
                     )}
                   </div>
