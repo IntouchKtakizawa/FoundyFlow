@@ -24,7 +24,7 @@ import { dayTotals, filterTransactions, readFilters, type CurrencyTotal, type Li
 type SortKey = 'date' | 'amount' | 'title' | 'category' | 'account';
 type Sort = { key: SortKey; dir: 'asc' | 'desc' };
 const PAGE_SIZE = 50;
-const URL_FILTERS = ['type', 'category', 'account', 'tag', 'currency', 'from', 'to'] as const;
+const URL_FILTERS = ['type', 'category', 'account', 'tag', 'currency', 'from', 'to', 'counted'] as const;
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
 
 export default function TransactionsPage() {
@@ -88,6 +88,7 @@ export default function TransactionsPage() {
         if (out.length) next.set(param, out.join(','));
         else next.delete(param);
       }),
+    clearCounted: () => update((next) => next.delete('counted')),
     setDate: (param: 'from' | 'to', value: string) => update((next) => (value ? next.set(param, value) : next.delete(param))),
     setLocal: (patch: Partial<typeof local>) => setLocalState((s) => ({ ...s, ...patch })),
     clearAll: () => {

@@ -70,6 +70,9 @@ test.describe('insights', () => {
     await page.locator('#an-bycat-title').scrollIntoViewIfNeeded();
     await page.locator('section', { has: page.locator('#an-bycat-title') }).getByRole('button').first().click();
     await expect(page).toHaveURL(/transactions\?.*category=/);
+    // The chart's opening-date rule is a visible filter that can be removed.
+    await page.getByRole('button', { name: /Only what charts count/ }).click();
+    await expect(page).not.toHaveURL(/counted=/);
   });
 
   test('no insights page scrolls sideways', async ({ page }) => {

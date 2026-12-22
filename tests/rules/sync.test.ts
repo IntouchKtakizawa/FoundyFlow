@@ -143,6 +143,35 @@ describe('cross-device sync', () => {
     expect(Object.values(left).flat()).toHaveLength(0);
   });
 
+  it('restores more than one batch while the audit pass is running', async () => {
+    const a = await device('phone-large', 'google-user-7');
+    await until(() => a.store.getSnapshot().ready);
+    await a.svc.ensureSeeded();
+    const acct = await a.svc.createAccount({ name: 'SCB', type: 'bank', currency: 'THB', openingBalanceMinor: 0, openingDate: '2026-01-01T00:00:00.000Z' });
+    await until(() => !!a.store.getSnapshot().settings && a.store.getSyncState().status === 'synced');
+
+    const backup = await a.store.exportAll(true);
+    const one = a.svc.buildTransaction({ type: 'expense', amountMinor: 100, accountId: acct.id, occurredAt: '2026-03-01T05:00:00.000Z' });
+    for (let i = 0; i < 500; i++) backup.transactions.push({ ...one, id: `bulk-${i}` });
+    const t = '2026-03-01T05:00:00.000Z';
+    const finding = { id: 'large-finding', type: 'missing-category' as const };
+    backup.findingStates.push({ id: finding.id, findingType: finding.type, status: 'reviewed', detectedAt: t, createdAt: t, updatedAt: t, rev: 1 });
+    const extra = await a.svc.saveGoal({ name: 'Leftover', currency: 'THB', targetMinor: 100 });
+    await until(() => a.store.getSyncState().status === 'synced');
+
+    // What the app does on every ledger change.
+    const stop = a.store.subscribe(() => {
+      const snap = a.store.getSnapshot();
+      void a.svc.recordDetections([finding as never], snap.findingStates).catch(() => undefined);
+    });
+    await a.svc.restoreBackup(backup);
+    stop();
+    const after = await a.store.exportAll(true);
+    expect(after.transactions).toHaveLength(500);
+    expect(after.findingStates.find((s) => s.id === finding.id)?.status).toBe('reviewed');
+    expect(after.goals.some((g) => g.id === extra.id)).toBe(false);
+  }, 90_000);
+
   it('retried writes with the same id never duplicate records', async () => {
     const a = await device('phone-3', 'google-user-4');
     await until(() => a.store.getSnapshot().ready);

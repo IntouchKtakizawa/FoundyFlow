@@ -437,6 +437,9 @@ export class LedgerService {
       for (const id of stored.keys()) deletes.push({ kind: 'delete', collection: name, id });
     }
     const note = this.log('data.restore', `Restored a backup (${data.transactions.length} transactions, ${data.accounts.length} accounts)`);
+    // Finding states go first: the audit pass runs on the half-restored ledger between cloud batches,
+    // and would otherwise create the same states itself and get the restore rejected.
+    puts.sort((a, b) => Number(b.collection === 'findingStates') - Number(a.collection === 'findingStates'));
     await this.store.replace([...puts, note], deletes);
   }
 

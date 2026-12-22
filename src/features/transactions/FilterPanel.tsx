@@ -10,6 +10,7 @@ import { TYPE_LABELS } from './TransactionEditor';
 
 interface Actions {
   toggle: (param: ListParam, value: string) => void;
+  clearCounted: () => void;
   setDate: (param: 'from' | 'to', value: string) => void;
   setLocal: (patch: Partial<{ q: string; min: string; max: string }>) => void;
   clearAll: () => void;
@@ -92,6 +93,7 @@ export function ActiveFilters({ filters, actions }: { filters: Filters; actions:
     ...(filters.max ? [{ key: 'max', label: `At most ${filters.max}`, remove: () => actions.setLocal({ max: '' }) }] : []),
     ...(filters.from ? [{ key: 'from', label: `From ${fmt.dayKey(filters.from)}`, remove: () => actions.setDate('from', '') }] : []),
     ...(filters.to ? [{ key: 'to', label: `To ${fmt.dayKey(filters.to)}`, remove: () => actions.setDate('to', '') }] : []),
+    ...(filters.counted ? [{ key: 'counted', label: 'Only what charts count', remove: () => actions.clearCounted() }] : []),
   ];
   if (!chips.length) return null;
   return (
