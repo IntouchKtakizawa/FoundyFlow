@@ -14,10 +14,12 @@ import {
   type EntityOf,
   type FindingState,
   type FindingStatus,
+  type Goal,
   type MerchantRule,
   type Reconciliation,
   type Recurring,
   type Settings,
+  type Template,
   type Transaction,
   parseEntity,
 } from '../types/schemas';
@@ -31,6 +33,8 @@ export type TransactionInput = Omit<Transaction, Meta | 'tags'> & { tags?: strin
 export type AccountInput = Omit<Account, Meta | 'archived' | 'icon' | 'color'> & Partial<Pick<Account, 'archived' | 'icon' | 'color'>>;
 export type BudgetInput = Omit<Budget, Meta | 'archived' | 'warnAtPercent'> & Partial<Pick<Budget, 'archived' | 'warnAtPercent'>>;
 export type RecurringInput = Omit<Recurring, Meta | 'skippedDates' | 'active'> & Partial<Pick<Recurring, 'skippedDates' | 'active'>>;
+export type GoalInput = Omit<Goal, Meta | 'archived' | 'savedMinor'> & Partial<Pick<Goal, 'archived' | 'savedMinor'>>;
+export type TemplateInput = Omit<Template, Meta>;
 export type CategoryInput = Pick<Category, 'name' | 'kind'> & Partial<Pick<Category, 'icon' | 'color'>>;
 export type RuleInput = Pick<MerchantRule, 'pattern' | 'categoryId'> & Partial<Pick<MerchantRule, 'match' | 'priority' | 'active'>>;
 
@@ -272,6 +276,39 @@ export class LedgerService {
   async skipOccurrence(rec: Recurring, date: string, skip = true): Promise<void> {
     const skippedDates = skip ? [...new Set([...rec.skippedDates, date])].sort() : rec.skippedDates.filter((d) => d !== date);
     await this.store.commit([this.put('recurring', this.updated(rec, { skippedDates }), rec.rev)]);
+  }
+
+  // ---------------------------------------------------------------- goals
+  async saveGoal(input: GoalInput, before?: Goal): Promise<Goal> {
+    const value = before
+      ? parseEntity('goals', clean(this.updated(before, input)))
+      : parseEntity('goals', clean(this.created({ savedMinor: 0, archived: false, ...input }, 'goal')));
+    await this.store.commit([this.put('goals', value, before ? before.rev : null)]);
+    return value;
+  }
+
+  /** Add to (or, with a negative amount, take from) a goal. Progress never goes below zero. */
+  async contributeToGoal(goal: Goal, deltaMinor: number): Promise<Goal> {
+    const next = parseEntity('goals', this.updated(goal, { savedMinor: Math.max(0, goal.savedMinor + deltaMinor) }));
+    await this.store.commit([this.put('goals', next, goal.rev)]);
+    return next;
+  }
+
+  async deleteGoal(goal: Goal): Promise<void> {
+    await this.store.commit([{ kind: 'delete', collection: 'goals', id: goal.id }]);
+  }
+
+  // ------------------------------------------------------------ templates
+  async saveTemplate(input: TemplateInput, before?: Template): Promise<Template> {
+    const value = before
+      ? parseEntity('templates', clean({ ...input, id: before.id, createdAt: before.createdAt, updatedAt: now(), rev: before.rev + 1 }))
+      : parseEntity('templates', clean(this.created(input, 'tpl')));
+    await this.store.commit([this.put('templates', value, before ? before.rev : null)]);
+    return value;
+  }
+
+  async deleteTemplate(template: Template): Promise<void> {
+    await this.store.commit([{ kind: 'delete', collection: 'templates', id: template.id }]);
   }
 
   // ------------------------------------------------------- reconciliation

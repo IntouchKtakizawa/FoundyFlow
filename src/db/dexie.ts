@@ -7,6 +7,7 @@
  *       reconciliations, settings
  *   v2  + findingStates, auditLog; transactions gain `rev` and `tags`
  *       (backfilled) and an importFingerprint index for duplicate-import checks
+ *   v3  + goals, templates (additive; no existing rows change)
  */
 import Dexie, { type Table, liveQuery } from 'dexie';
 import { COLLECTION_NAMES, type CollectionName, type EntityOf, safeParseEntity } from '../types/schemas';
@@ -45,6 +46,12 @@ export const SCHEMA_V2: Record<string, string> = {
   auditLog: 'id, at',
 };
 
+export const SCHEMA_V3: Record<string, string> = {
+  ...SCHEMA_V2,
+  goals: 'id',
+  templates: 'id',
+};
+
 export class LedgerDexie extends Dexie {
   constructor(name: string) {
     super(name);
@@ -68,6 +75,7 @@ export class LedgerDexie extends Dexie {
             });
         }
       });
+    this.version(3).stores(SCHEMA_V3);
   }
 
   t(name: CollectionName): Table<Row, string> {
@@ -105,7 +113,7 @@ export class LocalStore implements DataStore {
   private start() {
     const observable = liveQuery(async () => {
       const db = this.db;
-      const [accounts, transactions, categories, rules, budgets, recurring, reconciliations, findingStates, auditLog, settings] =
+      const [accounts, transactions, categories, rules, budgets, recurring, goals, templates, reconciliations, findingStates, auditLog, settings] =
         await Promise.all([
           db.t('accounts').toArray(),
           db.t('transactions').orderBy('occurredAt').reverse().toArray(),
@@ -113,6 +121,8 @@ export class LocalStore implements DataStore {
           db.t('rules').toArray(),
           db.t('budgets').toArray(),
           db.t('recurring').toArray(),
+          db.t('goals').toArray(),
+          db.t('templates').toArray(),
           db.t('reconciliations').orderBy('asOf').reverse().toArray(),
           db.t('findingStates').toArray(),
           db.t('auditLog').orderBy('at').reverse().limit(AUDIT_LOG_LIVE_LIMIT).toArray(),
@@ -127,6 +137,8 @@ export class LocalStore implements DataStore {
         rules: parseRows('rules', rules),
         budgets: parseRows('budgets', budgets),
         recurring: parseRows('recurring', recurring),
+        goals: parseRows('goals', goals),
+        templates: parseRows('templates', templates),
         reconciliations: parseRows('reconciliations', reconciliations),
         findingStates: parseRows('findingStates', findingStates),
         auditLog: parseRows('auditLog', auditLog),

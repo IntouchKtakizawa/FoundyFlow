@@ -134,6 +134,8 @@ export class CloudStore implements DataStore {
       rules: this.parsed('rules'),
       budgets: this.parsed('budgets'),
       recurring: this.parsed('recurring'),
+      goals: this.parsed('goals'),
+      templates: this.parsed('templates'),
       reconciliations: this.parsed('reconciliations').sort((a, b) => (a.asOf < b.asOf ? 1 : -1)),
       findingStates: this.parsed('findingStates'),
       auditLog: this.parsed('auditLog').sort((a, b) => (a.at < b.at ? 1 : -1)),

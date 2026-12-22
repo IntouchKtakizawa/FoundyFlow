@@ -165,7 +165,7 @@ describe('LocalStore persistence', () => {
 });
 
 describe('database migrations', () => {
-  it('upgrades a v1 database to v2, backfilling rev and tags', async () => {
+  it('upgrades a v1 database to the latest version, keeping rows and backfilling rev and tags', async () => {
     const name = `migrate-${++counter}`;
     const v1 = new Dexie(name);
     v1.version(1).stores(SCHEMA_V1);
@@ -176,10 +176,10 @@ describe('database migrations', () => {
 
     const store = freshStore(name);
     const snap = await settle(store, () => store.getSnapshot().transactions.length === 1);
-    expect(store.db.verno).toBe(2);
+    expect(store.db.verno).toBe(3);
     expect(snap.transactions[0]).toMatchObject({ id: 't1', rev: 1, tags: [] });
     expect(snap.accounts[0]).toMatchObject({ id: 'a1', rev: 1 });
-    expect(store.db.tables.map((t) => t.name)).toEqual(expect.arrayContaining(['auditLog', 'findingStates']));
+    expect(store.db.tables.map((t) => t.name)).toEqual(expect.arrayContaining(['auditLog', 'findingStates', 'goals', 'templates']));
   });
 });
 
@@ -199,6 +199,18 @@ describe('backup and restore', () => {
     expect(restored.transactions).toEqual(data.transactions);
     expect(restored.accounts).toEqual(data.accounts);
     expect(restored.auditLog.length).toBe(data.auditLog.length + 1);
+  });
+
+  it('restores a backup made before goals and templates existed', async () => {
+    const { store } = await seeded();
+    const old = JSON.parse(buildBackup(await store.exportAll()));
+    old.schemaVersion = 2;
+    delete old.data.goals;
+    delete old.data.templates;
+    const parsed = await parseBackup(JSON.stringify(old));
+    expect(parsed.data.goals).toEqual([]);
+    expect(parsed.data.templates).toEqual([]);
+    expect(parsed.data.accounts.length).toBeGreaterThan(0);
   });
 
   it('round-trips an encrypted backup and rejects a wrong passphrase', async () => {

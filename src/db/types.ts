@@ -15,10 +15,12 @@ import type {
   CollectionName,
   EntityOf,
   FindingState,
+  Goal,
   MerchantRule,
   Reconciliation,
   Recurring,
   Settings,
+  Template,
   Transaction,
 } from '../types/schemas';
 
@@ -32,6 +34,8 @@ export interface LedgerSnapshot {
   rules: MerchantRule[];
   budgets: Budget[];
   recurring: Recurring[];
+  goals: Goal[];
+  templates: Template[];
   reconciliations: Reconciliation[];
   findingStates: FindingState[];
   /** Most recent entries only (bounded). Use DataStore.exportAll() for the full log. */
@@ -96,6 +100,8 @@ export const EMPTY_SNAPSHOT: LedgerSnapshot = {
   rules: [],
   budgets: [],
   recurring: [],
+  goals: [],
+  templates: [],
   reconciliations: [],
   findingStates: [],
   auditLog: [],

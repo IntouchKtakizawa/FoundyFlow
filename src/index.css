@@ -2,33 +2,35 @@
 
 /*
  * DevFoundy design tokens (source: devfoundy brand-system.md).
- * Paper/ink surfaces, hard 1px rules, 3px radius, no soft shadows or glass.
- * Orange is reserved for the mark and large display accents (≈3:1 contrast).
+ * Warm paper/ink surfaces, hairline rules, rounded cards with a soft lift.
+ * Orange leads: primary actions use it with ink text (≥5:1). Text-size orange
+ * uses --orange-text.
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --paper: #faf8f1;
-  --surface: #fffdf6;
-  --surface-2: #f3f0e6;
-  --ink: #212023;
-  --muted: #5c585b;
-  --rule: #cbc7bc;
-  --rule-strong: #212023;
+  --shadow-card: 0 1px 2px rgb(28 27 31 / 0.05), 0 6px 20px -12px rgb(28 27 31 / 0.16);
+  --paper: #f7f5f0;
+  --surface: #ffffff;
+  --surface-2: #f1eee7;
+  --ink: #1c1b1f;
+  --muted: #635f66;
+  --rule: #e6e1d8;
+  --rule-strong: #cfc9be;
   --blue: #3339a9;
   --blue-hover: #293093;
   --orange: #fb633e;
-  --orange-text: #c4502f;
-  --wash: #e6e5f8;
+  --orange-text: #b4431f;
+  --wash: #ffeae3;
   --ok: #246b43;
   --ok-wash: #e2f1e6;
   --warn: #8a5a00;
   --warn-wash: #f8ecd2;
   --bad: #a8261c;
   --bad-wash: #f8e1dd;
-  --chart-1: #3339a9;
-  --chart-2: #c4502f;
-  --chart-3: #7a68c9;
+  --chart-1: #e4552f;
+  --chart-2: #3339a9;
+  --chart-3: #1f7a68;
   --chart-4: #b8456a;
   --chart-5: #5f7a1f;
   --chart-6: #292e93;
@@ -36,26 +38,27 @@
 }
 
 .dark {
-  --paper: #1a191e;
-  --surface: #25232a;
-  --surface-2: #2d2b33;
-  --ink: #f7f2e4;
-  --muted: #c2bdc4;
-  --rule: #524e57;
-  --rule-strong: #8d8893;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --paper: #121115;
+  --surface: #1b1a20;
+  --surface-2: #25232b;
+  --ink: #f6f2ea;
+  --muted: #aaa5af;
+  --rule: #2f2c36;
+  --rule-strong: #474350;
   --blue: #c0bbff;
   --blue-hover: #cfcaff;
   --orange-text: #ff9975;
-  --wash: #353347;
+  --wash: #3a241d;
   --ok: #7fd3a0;
   --ok-wash: #1f3328;
   --warn: #f2c46d;
   --warn-wash: #3a3021;
   --bad: #ff8a80;
   --bad-wash: #3d2422;
-  --chart-1: #c0bbff;
-  --chart-2: #ff9975;
-  --chart-3: #b3a4ee;
+  --chart-1: #ff7a57;
+  --chart-2: #b4afff;
+  --chart-3: #6fd3bd;
   --chart-4: #f898ac;
   --chart-5: #cbdf7f;
   --chart-6: #8f95f0;
@@ -81,10 +84,10 @@
   --color-warn-wash: var(--warn-wash);
   --color-bad: var(--bad);
   --color-bad-wash: var(--bad-wash);
-  --font-display: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-serif: 'Iowan Old Style', Palatino, Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --radius-brand: 3px;
+  --radius-brand: 10px;
 }
 
 @layer base {
@@ -102,7 +105,7 @@
     background: var(--wash);
   }
   :focus-visible {
-    outline: 2px solid var(--blue);
+    outline: 2px solid var(--orange-text);
     outline-offset: 2px;
   }
   h1,
@@ -115,10 +118,8 @@
 @layer components {
   /* Uppercase mono label, the brand's signature small type. */
   .label {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 0.75rem;
+    font-weight: 500;
     color: var(--muted);
   }
   .tnum {
@@ -138,14 +139,14 @@
     border: 1px solid var(--rule);
     background: var(--surface);
     color: var(--ink);
-    border-radius: 3px;
-    padding: 0.45rem 0.6rem;
+    border-radius: 10px;
+    padding: 0.5rem 0.75rem;
     font-size: 0.875rem;
   }
   .field:focus {
-    border-color: var(--blue);
+    border-color: var(--orange);
     outline: none;
-    box-shadow: 0 0 0 1px var(--blue);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--orange) 28%, transparent);
   }
   .field[aria-invalid='true'] {
     border-color: var(--bad);
@@ -236,20 +237,21 @@ dialog.modal-sheet[open]::backdrop {
 }
 
 /* ------------------------------------------------------------------ */
-/* FoundyFlow additions (layout, print). Brand tokens above are unchanged. */
+/* FoundyFlow components (layout, print). */
 
 @layer components {
   .card {
     background: var(--surface);
     border: 1px solid var(--rule);
-    border-radius: 3px;
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
   }
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    border-radius: 3px;
+    border-radius: 10px;
     border: 1px solid var(--rule-strong);
     padding: 0.45rem 0.8rem;
     font-size: 0.875rem;
@@ -267,16 +269,14 @@ dialog.modal-sheet[open]::backdrop {
     cursor: not-allowed;
   }
   .btn-primary {
-    background: var(--blue);
-    border-color: var(--blue);
-    color: #fff;
-  }
-  .dark .btn-primary {
-    color: #14131a;
+    background: var(--orange);
+    border-color: var(--orange);
+    color: #1c1b1f;
+    font-weight: 600;
   }
   .btn-primary:hover:not(:disabled) {
-    background: var(--blue-hover);
-    border-color: var(--blue-hover);
+    background: #ff7a58;
+    border-color: #ff7a58;
   }
   /* Brand-orange call to action. Ink text keeps it at ~5.4:1 in both themes. */
   .btn-accent {
@@ -321,8 +321,8 @@ dialog.modal-sheet[open]::backdrop {
     align-items: center;
     gap: 0.25rem;
     border: 1px solid var(--rule);
-    border-radius: 2px;
-    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    padding: 0.05rem 0.55rem;
     font-size: 0.75rem;
     line-height: 1.35rem;
     white-space: nowrap;
@@ -334,10 +334,7 @@ dialog.modal-sheet[open]::backdrop {
   }
   .table th {
     text-align: left;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 0.75rem;
     color: var(--muted);
     font-weight: 500;
     padding: 0.55rem 0.75rem;
