@@ -23,6 +23,10 @@ test('recurring: confirm, undo, record and skip', async ({ page }) => {
 
   await due.getByRole('button', { name: 'Confirm' }).click();
   await expect(due).toBeHidden();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(due).toContainText('Spotify');
+  await due.getByRole('button', { name: 'Confirm' }).click();
+  await expect(due).toBeHidden();
   await page.goto('./#/accounts');
   await expect(page.getByText('9,861.00').first()).toBeVisible();
 

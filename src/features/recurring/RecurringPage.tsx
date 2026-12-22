@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { BellRing, CalendarClock, Check, Pause, Pencil, Play, Plus, SkipForward, Trash2 } from 'lucide-react';
 import { useEditor } from '../../app/AppContexts';
 import { useDerived, useLedger, useService, useSettings } from '../../app/StoreContext';
@@ -20,6 +20,11 @@ export default function RecurringPage() {
   const fmt = useFormat();
   const { accountsById } = useDerived();
   const [editing, setEditing] = useState<Recurring | 'new' | null>(null);
+  // Undo actions outlive their row, so they read the latest records from here.
+  const latest = useRef(snap.recurring);
+  useEffect(() => {
+    latest.current = snap.recurring;
+  }, [snap.recurring]);
   const today = fmt.today();
   const due = useMemo(
     () => upcomingOccurrences(snap.recurring, snap.transactions, today, fmt.timeZone, 0).filter((o) => o.state === 'due' || o.state === 'overdue'),
@@ -46,9 +51,9 @@ export default function RecurringPage() {
       </div>
 
       {due.length > 0 && (
-        <Card title={`Needs confirmation (${due.length})`} id="rec-due" className="mb-4" bodyClassName="p-0">
+        <Card title={`Needs confirmation (${due.length})`} id="rec-due" className="mb-4" bodyClassName="!p-0">
           <ul className="divide-y divide-rule">
-            {due.map((o) => <DueRow key={`${o.recurring.id}-${o.date}`} o={o} />)}
+            {due.map((o) => <DueRow key={`${o.recurring.id}-${o.date}`} o={o} latest={latest} />)}
           </ul>
         </Card>
       )}
@@ -66,7 +71,7 @@ export default function RecurringPage() {
           </EmptyState>
         </Card>
       ) : (
-        <Card title="All recurring items" id="rec-all" bodyClassName="p-0">
+        <Card title="All recurring items" id="rec-all" bodyClassName="!p-0">
           <ul className="divide-y divide-rule">
             {sorted.map((r) => <RecurringRow key={r.id} rec={r} onEdit={() => setEditing(r)} />)}
           </ul>
@@ -92,7 +97,7 @@ function confirmDraft(o: Occurrence, timeZone: string) {
   };
 }
 
-function DueRow({ o }: { o: Occurrence }) {
+function DueRow({ o, latest }: { o: Occurrence; latest: RefObject<Recurring[]> }) {
   const service = useService();
   const editor = useEditor();
   const toast = useToast();
@@ -112,8 +117,8 @@ function DueRow({ o }: { o: Occurrence }) {
       const tx = await service.createTransaction({ ...draft, occurredAt: draft.occurredAt });
       toast.success(`Recorded ${r.name}`, { label: 'Undo', run: () => void service.deleteTransactions([tx]).catch(fail) });
     } catch (e) {
+      // Stays busy on success: the row unmounts, and a second tap must not record twice.
       fail(e);
-    } finally {
       setBusy(null);
     }
   };
@@ -122,11 +127,14 @@ function DueRow({ o }: { o: Occurrence }) {
     setBusy('skip');
     try {
       await service.skipOccurrence(r, o.date);
-      const skipped = { ...r, skippedDates: [...r.skippedDates, o.date], rev: r.rev + 1 };
-      toast.success('Skipped this occurrence', { label: 'Undo', run: () => void service.skipOccurrence(skipped, o.date, false).catch(fail) });
+      const undo = () => {
+        const current = latest.current.find((x) => x.id === r.id);
+        if (current) void service.skipOccurrence(current, o.date, false).catch(fail);
+      };
+      toast.success('Skipped this occurrence', { label: 'Undo', run: undo });
     } catch (e) {
+      // Stays busy on success: the row unmounts, and a second tap must not record twice.
       fail(e);
-    } finally {
       setBusy(null);
     }
   };
